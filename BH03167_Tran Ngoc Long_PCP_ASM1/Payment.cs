@@ -1,0 +1,209 @@
+﻿using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Data;
+using System.Data.SqlClient;
+using System.Drawing;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
+{
+    public partial class Payment : UserControl
+    {
+        private DataTable cartTable;
+        public Payment()
+        {
+            InitializeComponent();
+            InitCart();
+            LoadEmployeeInfo();
+            LoadCatelog();
+            picQR.Visible = false;
+        }
+
+        private void LoadEmployeeInfo()
+        {
+            txtEmID.Text = UserSession.EmployeeID.ToString();
+            txtEmName.Text = UserSession.EmployeeName.ToString();
+        }
+
+        private void InitCart()
+        {
+            cartTable = new DataTable();
+            cartTable.Columns.Add("GameID", typeof(int));
+            cartTable.Columns.Add("GameTitle", typeof(string));
+            cartTable.Columns.Add("UnitPrice", typeof(decimal));
+            cartTable.Columns.Add("KeyID", typeof(int));
+            cartTable.Columns.Add("KeyCode", typeof(string));
+
+            dgvProduct.DataSource = cartTable;
+        }
+
+        private void LoadCatelog()
+        {
+            flpGames.Controls.Clear();
+            string query = @"SELECT g.GameID, g.GameName, g.BasePrice, g.DiscountPercent, k.KeyID, k.KeyCode
+                            FROM Games g
+                            JOIN KeyGame k on g.GameID = k.GameID
+                            WHERE k.KeyStatus = 'Available'";
+            DataTable dt = DatabaseConnection.ExecuteQuery(query);
+
+            foreach (DataRow row in dt.Rows)
+            {
+                Button btnGame = new Button();
+                btnGame.Width = 140;
+                btnGame.Height = 80;
+                decimal finalPrice = Convert.ToDecimal(row["BasePrice"]) * (1 - Convert.ToDecimal(row["DiscountPercent"]) / 100);
+                btnGame.Text = $"{row["GameName"]}\n{finalPrice:N0} VND";
+
+                //luu thong tin vao btnGame
+                btnGame.Tag = row;
+                btnGame.Click += BtnGame_Click;
+                flpGames.Controls.Add(btnGame);
+            }
+        }
+
+        private void BtnGame_Click(object sender, EventArgs e)
+        {
+            DataRow row = (DataRow)((Button)sender).Tag;
+
+            int keyID = Convert.ToInt32(row["KeyID"]);
+
+            foreach (DataRow r in cartTable.Rows)
+            {
+                if (Convert.ToInt32(r["KeyID"]) == keyID)
+                {
+                    MessageBox.Show("The activation key for this game is already in the cart!", "Notice", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+            }
+
+            decimal price = Convert.ToDecimal(row["BasePrice"]) * (1 - Convert.ToDecimal(row["DiscountPercent"]) / 100);
+            cartTable.Rows.Add(row["GameID"], row["GameName"], price, row["KeyID"], row["KeyCode"]);
+
+            CalculateTotal();
+        }
+
+        private void CalculateTotal()
+        {
+            decimal total = 0;
+            foreach (DataRow r in cartTable.Rows)
+            {
+                total += Convert.ToDecimal(r["UnitPrice"]);
+            }
+            txtTotal.Text = total.ToString("N0");
+            txtDiscount.Text = "0";
+            txtTotalAmount.Text = total.ToString("N0");
+        }
+
+        private void label4_Click(object sender, EventArgs e)
+        {
+
+        }
+
+        private void Payment_Load(object sender, EventArgs e)
+        {
+
+        }
+
+        private void btnComplete_Click(object sender, EventArgs e)
+        {
+            if (cartTable.Rows.Count == 0)
+            {
+                MessageBox.Show("The shopping cart is empty!", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            string payMethod = rdoCash.Checked ? "Cash" : (rdoBank.Checked ? "Bank Tranfer" : "Other");
+            string status = chkCompleted.Checked ? "Completed" : "Pending";
+            decimal totalAmount = Convert.ToDecimal(txtTotalAmount.Text.Replace(".", "").Replace(",", ""));
+
+            using (SqlConnection conn = DatabaseConnection.GetConnection())
+            {
+                conn.Open();
+                SqlTransaction transaction = conn.BeginTransaction();
+
+                try
+                {
+                    //them vao Order
+                    string insertOrder = @"INSERT INTO Orders (OrderDate, TotalAmount, PaymentStatus, PaymentMethod, CusID, EmID) 
+                                           VALUES (GETDATE(), @Total, @Status, @Method, 1, @EmID);
+                                           SELECT SCOPE_IDENTITY();";
+                    SqlCommand cmdOrder = new SqlCommand(insertOrder, conn, transaction);
+                    cmdOrder.Parameters.AddWithValue("@Total", totalAmount);
+                    cmdOrder.Parameters.AddWithValue("@Status", status);
+                    cmdOrder.Parameters.AddWithValue("@Method", payMethod);
+                    cmdOrder.Parameters.AddWithValue("@EmID", UserSession.EmployeeID);
+
+                    int orderID = Convert.ToInt32(cmdOrder.ExecuteScalar());
+
+                    //them vao oderdetails va update key status
+                    foreach(DataRow row in cartTable.Rows)
+                    {
+                        string insertDetails = @"INSERT INTO OrderDetails (UnitPrice, OrderID, GameID, KeyID) 
+                                                VALUES (@Price, @OrderID, @GameID, @KeyID)";
+                        SqlCommand cmdDetail = new SqlCommand(insertDetails, conn, transaction);
+                        cmdOrder.Parameters.AddWithValue("@Price", row["UnitPrice"]);
+                        cmdOrder.Parameters.AddWithValue("@OrderID", orderID);
+                        cmdOrder.Parameters.AddWithValue("@GameID", row["GameID"]);
+                        cmdOrder.Parameters.AddWithValue("@KeyID", row["KeyID"]);
+                        cmdDetail.ExecuteNonQuery();
+
+                        string updateKey = "UPDATE KeyGame SET KeyStatus = 'Sold' WHERE KeyID = @KeyID";
+                        SqlCommand cmdKey = new SqlCommand(updateKey, conn, transaction);
+                        cmdKey.Parameters.AddWithValue("@KeyID", row["KeyID"]);
+                        cmdKey.ExecuteNonQuery();
+                    }
+
+                    transaction.Commit();
+                    MessageBox.Show("Payment completed successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+                    cartTable.Clear();
+                    CalculateTotal();
+                    LoadCatelog();
+                }
+                catch (Exception ex)
+                {
+                    transaction.Rollback();
+                    MessageBox.Show("Payment error: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }
+        }
+
+        private void btnCancel_Click(object sender, EventArgs e)
+        {
+            cartTable.Clear();
+            CalculateTotal();
+            rdoCash.Checked = false;
+            rdoBank.Checked = false;
+            chkCompleted.Checked = false;
+
+            MessageBox.Show("Transaction cancelled and cart cleared!", "Notice", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        private void rdoCash_CheckedChanged(object sender, EventArgs e)
+        {
+            if (rdoCash.Checked)
+            {
+                picQR.Visible = false;
+                picQR.Image = null;
+            }
+        }
+
+        private void rdoBank_CheckedChanged(object sender, EventArgs e)
+        {
+            if (rdoBank.Checked)
+            {
+                picQR.Visible = true;
+                picQR.Image = BH03167_Tran_Ngoc_Long_PCP_ASM1.Properties.Resources.QRCode;
+            }
+            else
+            {
+                picQR.Visible = false;
+                picQR.Image = null;
+            }
+        }
+    }
+}
