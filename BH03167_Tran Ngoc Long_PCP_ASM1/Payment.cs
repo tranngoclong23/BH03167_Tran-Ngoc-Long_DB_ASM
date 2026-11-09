@@ -120,6 +120,9 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
             string status = chkCompleted.Checked ? "Completed" : "Pending";
             decimal totalAmount = Convert.ToDecimal(txtTotalAmount.Text.Replace(".", "").Replace(",", ""));
 
+            decimal commissionRate = 0.06m;
+            decimal earnedCommission = (status == "Completed") ? (totalAmount * commissionRate) : 0;
+
             using (SqlConnection conn = DatabaseConnection.GetConnection())
             {
                 conn.Open();
@@ -128,14 +131,15 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                 try
                 {
                     //them vao Order
-                    string insertOrder = @"INSERT INTO Orders (OrderDate, TotalAmount, PaymentStatus, PaymentMethod, CusID, EmID) 
-                                           VALUES (GETDATE(), @Total, @Status, @Method, 1, @EmID);
+                    string insertOrder = @"INSERT INTO Orders (OrderDate, TotalAmount, PaymentStatus, PaymentMethod, CusID, EmID, Commission) 
+                                           VALUES (GETDATE(), @Total, @Status, @Method, 1, @EmID, @Commission);
                                            SELECT SCOPE_IDENTITY();";
                     SqlCommand cmdOrder = new SqlCommand(insertOrder, conn, transaction);
                     cmdOrder.Parameters.AddWithValue("@Total", totalAmount);
                     cmdOrder.Parameters.AddWithValue("@Status", status);
                     cmdOrder.Parameters.AddWithValue("@Method", payMethod);
                     cmdOrder.Parameters.AddWithValue("@EmID", UserSession.EmployeeID);
+                    cmdOrder.Parameters.AddWithValue("@Commission", earnedCommission);
 
                     int orderID = Convert.ToInt32(cmdOrder.ExecuteScalar());
 
@@ -145,10 +149,10 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                         string insertDetails = @"INSERT INTO OrderDetails (UnitPrice, OrderID, GameID, KeyID) 
                                                 VALUES (@Price, @OrderID, @GameID, @KeyID)";
                         SqlCommand cmdDetail = new SqlCommand(insertDetails, conn, transaction);
-                        cmdOrder.Parameters.AddWithValue("@Price", row["UnitPrice"]);
-                        cmdOrder.Parameters.AddWithValue("@OrderID", orderID);
-                        cmdOrder.Parameters.AddWithValue("@GameID", row["GameID"]);
-                        cmdOrder.Parameters.AddWithValue("@KeyID", row["KeyID"]);
+                        cmdDetail.Parameters.AddWithValue("@Price", row["UnitPrice"]);
+                        cmdDetail.Parameters.AddWithValue("@OrderID", orderID);
+                        cmdDetail.Parameters.AddWithValue("@GameID", row["GameID"]);
+                        cmdDetail.Parameters.AddWithValue("@KeyID", row["KeyID"]);
                         cmdDetail.ExecuteNonQuery();
 
                         string updateKey = "UPDATE KeyGame SET KeyStatus = 'Sold' WHERE KeyID = @KeyID";
