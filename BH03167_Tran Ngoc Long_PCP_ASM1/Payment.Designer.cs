@@ -96,6 +96,7 @@
             this.dgvProduct.RowTemplate.Height = 24;
             this.dgvProduct.Size = new System.Drawing.Size(436, 124);
             this.dgvProduct.TabIndex = 13;
+            this.dgvProduct.KeyDown += new System.Windows.Forms.KeyEventHandler(this.dgvProduct_KeyDown);
             // 
             // txtCustomer
             // 

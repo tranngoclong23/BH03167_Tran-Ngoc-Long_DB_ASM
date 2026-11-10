@@ -44,10 +44,9 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
         private void LoadCatelog()
         {
             flpGames.Controls.Clear();
-            string query = @"SELECT g.GameID, g.GameName, g.BasePrice, g.DiscountPercent, k.KeyID, k.KeyCode
+            string query = @"SELECT g.GameID, g.GameName, g.BasePrice, g.DiscountPercent
                             FROM Games g
-                            JOIN KeyGame k on g.GameID = k.GameID
-                            WHERE k.KeyStatus = 'Available'";
+                            WHERE EXISTS (SELECT 1 FROM KeyGame k WHERE k.GameID = g.GameID AND k.KeyStatus = 'Available')";
             DataTable dt = DatabaseConnection.ExecuteQuery(query);
 
             foreach (DataRow row in dt.Rows)
@@ -67,23 +66,34 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
 
         private void BtnGame_Click(object sender, EventArgs e)
         {
-            DataRow row = (DataRow)((Button)sender).Tag;
+            Button btn = sender as Button;
+            if (btn == null) return;
 
-            int keyID = Convert.ToInt32(row["KeyID"]);
+            DataRow gameRow = btn.Tag as DataRow;
+            if (gameRow == null) return;
 
-            foreach (DataRow r in cartTable.Rows)
+            int gameID = Convert.ToInt32(gameRow["GameID"]);
+
+            string query = @"SELECT TOP 1 KeyID, KeyCode FROM KeyGame WHERE GameID = " + gameID + " AND KeyStatus = 'Available' ORDER BY NEWID()";
+
+            DataTable dtKey = DatabaseConnection.ExecuteQuery(query);
+
+            if (dtKey.Rows.Count > 0)
             {
-                if (Convert.ToInt32(r["KeyID"]) == keyID)
-                {
-                    MessageBox.Show("The activation key for this game is already in the cart!", "Notice", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
+                DataRow keyRow = dtKey.Rows[0];
+                int keyID = Convert.ToInt32(keyRow["KeyID"]);
+                string keyCode = keyRow["KeyCode"].ToString();
+                string gameTitle = gameRow["GameName"].ToString();
+                decimal finalPrice = Convert.ToDecimal(gameRow["BasePrice"]) * (1 - Convert.ToDecimal(gameRow["DiscountPercent"]) / 100);
+
+                cartTable.Rows.Add(gameID, gameTitle, finalPrice, keyID, keyCode);
+
+                CalculateTotal();
             }
-
-            decimal price = Convert.ToDecimal(row["BasePrice"]) * (1 - Convert.ToDecimal(row["DiscountPercent"]) / 100);
-            cartTable.Rows.Add(row["GameID"], row["GameName"], price, row["KeyID"], row["KeyCode"]);
-
-            CalculateTotal();
+            else
+            {
+                MessageBox.Show("This game is out of keys!", "Information", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
         }
 
         private void CalculateTotal()
@@ -207,6 +217,27 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
             {
                 picQR.Visible = false;
                 picQR.Image = null;
+            }
+        }
+
+        private void dgvProduct_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == System.Windows.Forms.Keys.Delete && dgvProduct.SelectedRows.Count > 0)
+            {
+                DialogResult dr = MessageBox.Show("Do you want to remove this game from shopping cart?", "Question", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+
+                if (dr == DialogResult.Yes)
+                {
+                    foreach (DataGridViewRow row in dgvProduct.SelectedRows)
+                    {
+                        if (!row.IsNewRow)
+                        {
+                            dgvProduct.Rows.Remove(row);
+                        }
+                    }
+
+                    CalculateTotal();
+                }
             }
         }
     }
