@@ -19,7 +19,7 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
             InitializeComponent();
             InitCart();
             LoadEmployeeInfo();
-            LoadCatelog();
+            LoadCatelog("");
             picQR.Visible = false;
         }
 
@@ -41,12 +41,16 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
             dgvProduct.DataSource = cartTable;
         }
 
-        private void LoadCatelog()
+        private void LoadCatelog(string keyword)
         {
             flpGames.Controls.Clear();
             string query = @"SELECT g.GameID, g.GameName, g.BasePrice, g.DiscountPercent
                             FROM Games g
                             WHERE EXISTS (SELECT 1 FROM KeyGame k WHERE k.GameID = g.GameID AND k.KeyStatus = 'Available')";
+            if (!string.IsNullOrEmpty(keyword))
+            {
+                query += " AND g.GameName LIKE N'%" + keyword + "%'";
+            }
             DataTable dt = DatabaseConnection.ExecuteQuery(query);
 
             foreach (DataRow row in dt.Rows)
@@ -126,6 +130,13 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                 return;
             }
 
+            string customerInput = txtCustomer.Text.Trim();
+            if (string.IsNullOrEmpty(customerInput))
+            {
+                MessageBox.Show("Please enter customer name or phone!", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
             string payMethod = rdoCash.Checked ? "Cash" : (rdoBank.Checked ? "Bank Tranfer" : "Other");
             string status = chkCompleted.Checked ? "Completed" : "Pending";
             decimal totalAmount = Convert.ToDecimal(txtTotalAmount.Text.Replace(".", "").Replace(",", ""));
@@ -136,8 +147,29 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
             using (SqlConnection conn = DatabaseConnection.GetConnection())
             {
                 conn.Open();
-                SqlTransaction transaction = conn.BeginTransaction();
 
+                int cusID = 0;
+                string findCus = "SELECT CusID FROM Customers WHERE Phone = @Input OR CusName = @Input";
+                using (SqlCommand cmdFind = new SqlCommand(findCus, conn))
+                {
+                    cmdFind.Parameters.AddWithValue("@Input", customerInput);
+                    object result = cmdFind.ExecuteScalar();
+                    if (result != null)
+                    {
+                        cusID = Convert.ToInt32(result);
+                    }
+                }
+                if (cusID == 0)
+                {
+                    string insertCus = @"INSERT INTO Customers (CusName, Phone, TotalOrders, RewardPoints, RankLevel)
+                            VALUES (@Name, @Phone, 0, 0, @Tier)";
+                    using (SqlCommand cmdInsert = new SqlCommand(insertCus, conn))
+                    {
+                        
+                    }
+                }
+
+                SqlTransaction transaction = conn.BeginTransaction();
                 try
                 {
                     //them vao Order
@@ -173,10 +205,9 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
 
                     transaction.Commit();
                     MessageBox.Show("Payment completed successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
-
                     cartTable.Clear();
                     CalculateTotal();
-                    LoadCatelog();
+                    LoadCatelog("");
                 }
                 catch (Exception ex)
                 {
@@ -238,6 +269,46 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
 
                     CalculateTotal();
                 }
+            }
+        }
+
+        private void txtSearch_Enter(object sender, EventArgs e)
+        {
+            if (txtSearch.Text == "Search")
+            {
+                txtSearch.Text = "";
+                txtSearch.ForeColor = Color.Black;
+            }
+        }
+
+        private void txtSearch_Leave(object sender, EventArgs e)
+        {
+            if (string.IsNullOrWhiteSpace(txtSearch.Text))
+            {
+                txtSearch.Text = "Search";
+                txtSearch.ForeColor = Color.Gray;
+            }
+        }
+
+        private void btnSearch_Click(object sender, EventArgs e)
+        {
+            LoadCatelog(txtSearch.Text.Trim());
+        }
+
+        private void txtSearch_TextChanged(object sender, EventArgs e)
+        {
+            if (string.IsNullOrWhiteSpace(txtSearch.Text.Trim()))
+            {
+                LoadCatelog("");
+            }
+        }
+
+        private void txtSearch_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == System.Windows.Forms.Keys.Enter)
+            {
+                LoadCatelog(txtSearch.Text.Trim());
+                e.SuppressKeyPress = true;
             }
         }
     }
