@@ -56,7 +56,7 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
             foreach (DataRow row in dt.Rows)
             {
                 Button btnGame = new Button();
-                btnGame.Width = 140;
+                btnGame.Width = 120;
                 btnGame.Height = 80;
                 decimal finalPrice = Convert.ToDecimal(row["BasePrice"]) * (1 - Convert.ToDecimal(row["DiscountPercent"]) / 100);
                 btnGame.Text = $"{row["GameName"]}\n{finalPrice:N0} VND";
@@ -165,7 +165,10 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                             VALUES (@Name, @Phone, 0, 0, @Tier)";
                     using (SqlCommand cmdInsert = new SqlCommand(insertCus, conn))
                     {
-                        
+                        bool isPhone = long.TryParse(customerInput, out _);
+                        cmdInsert.Parameters.AddWithValue("@Phone", isPhone ? customerInput : "");
+                        cmdInsert.Parameters.AddWithValue("@Name", isPhone ? "Retail Customer" : customerInput);
+                        cusID = Convert.ToInt32(cmdInsert.ExecuteScalar());
                     }
                 }
 
@@ -174,12 +177,13 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                 {
                     //them vao Order
                     string insertOrder = @"INSERT INTO Orders (OrderDate, TotalAmount, PaymentStatus, PaymentMethod, CusID, EmID, Commission) 
-                                           VALUES (GETDATE(), @Total, @Status, @Method, 1, @EmID, @Commission);
+                                           VALUES (GETDATE(), @Total, @Status, @Method, @CusID, @EmID, @Commission);
                                            SELECT SCOPE_IDENTITY();";
                     SqlCommand cmdOrder = new SqlCommand(insertOrder, conn, transaction);
                     cmdOrder.Parameters.AddWithValue("@Total", totalAmount);
                     cmdOrder.Parameters.AddWithValue("@Status", status);
                     cmdOrder.Parameters.AddWithValue("@Method", payMethod);
+                    cmdOrder.Parameters.AddWithValue("@CusID", cusID);
                     cmdOrder.Parameters.AddWithValue("@EmID", UserSession.EmployeeID);
                     cmdOrder.Parameters.AddWithValue("@Commission", earnedCommission);
 
@@ -201,6 +205,32 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                         SqlCommand cmdKey = new SqlCommand(updateKey, conn, transaction);
                         cmdKey.Parameters.AddWithValue("@KeyID", row["KeyID"]);
                         cmdKey.ExecuteNonQuery();
+                    }
+                    if (status == "Completed")
+                    {
+                        string updateCusOrder = @"UPDATE Customers
+                                                SET TotalOrders = TotalOders + 1,
+                                                    RankLevel = CASE
+                                                        WHEN TotalOders + >= 20 THEN 'Platinum'
+                                                        WHEN TotalOders + >= 10 THEN 'Gold'
+                                                        WHEN TotalOders + >= 4 THEN 'Silver'
+                                                        ELSE 'Bronze'
+                                                    END
+                                                WHERE CusID = @CusID";
+                        SqlCommand cmdCus = new SqlCommand(updateCusOrder, conn, transaction);
+                        cmdCus.Parameters.AddWithValue("@CusID", cusID);
+                        cmdCus.ExecuteNonQuery();
+
+                        if (earnedCommission > 0)
+                        {
+                            string updateSalary = @"UPDATE Employees
+                                                  SET Salary = ISNULL(Salary, 0) + @EarnedC
+                                                  WHERE EmID = @EmID";
+                            SqlCommand cmdEm = new SqlCommand(updateSalary, conn, transaction);
+                            cmdEm.Parameters.AddWithValue("@EarnedC", earnedCommission);
+                            cmdEm.Parameters.AddWithValue("@EmID", UserSession.EmployeeID);
+                            cmdEm.ExecuteNonQuery();
+                        }
                     }
 
                     transaction.Commit();
