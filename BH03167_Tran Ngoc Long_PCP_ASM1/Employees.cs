@@ -195,10 +195,11 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
         private void btnSearch_Click(object sender, EventArgs e)
         {
             string keyword = txtSearch.Text.Trim();
-            string query = "SELECT EmID, EmName, Phone, Email, Salary, EmRole, EmStatus FROM Employees" +
-                "WHERE (EmName LIKE @Keyword OR EmID LIKE @Keyword OR Phone LIKE @Keyword)";
+            string query = "SELECT EmID, EmName, Phone, Email, Salary, EmRole, EmStatus FROM Employees " +
+                   "WHERE (EmName LIKE N'%" + keyword + "%' " +
+                   "OR EmID LIKE N'%" + keyword + "%' " +
+                   "OR Phone LIKE N'%" + keyword + "%')";
             var sqlParams = new System.Collections.Generic.List<SqlParameter>();
-            sqlParams.Add(new SqlParameter("@Keyword", "%" + keyword + "%"));
 
             if (cboRoleSearch.SelectedItem != null && cboRoleSearch.SelectedItem.ToString() != "All Roles")
             {
@@ -230,6 +231,11 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                     rdoInactive.Checked = true;
                 }
             }
+        }
+
+        private void txtUser_TextChanged(object sender, EventArgs e)
+        {
+
         }
     }
 }

@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Data;
 using System.Data.SqlClient;
 using System.Drawing;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -36,13 +37,18 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
         
         private void LoadGame()
         {
-            string query = @"SELECT g.GameID, g.GameName, p.PlatName, g.BasePrice, 
-                            (SELECT COUNT(*) FROM KeyGame k WHERE k.GameID = g.GameID AND k.KeyStatus = 'Available') AS InStock,
+            string query = @"SELECT g.GameID, g.GameName, p.PlatID, p.PlatName, g.BasePrice, 
+                            (SELECT COUNT(*) FROM KeyGame k WHERE k.GameID = g.GameID AND k.KeyStatus = 'Available') AS InStock, cg.CateID,
                             g.GameDescription, g.GameImage
                             FROM Games g
                             JOIN PlatformGame pg ON g.GameID = pg.GameID
-                            JOIN Platforms p ON pg.PlatID = p.PlatID";
+                            JOIN Platforms p ON pg.PlatID = p.PlatID
+                            LEFT JOIN CategoryGame cg ON g.GameID = cg.GameID";
             dgvGames.DataSource = DatabaseConnection.ExecuteQuery(query);
+            if (dgvGames.Columns["PlatID"] != null)
+                dgvGames.Columns["PlatID"].Visible = false;
+            if (dgvGames.Columns["CateID"] != null)
+                dgvGames.Columns["CateID"].Visible = false;
         }
 
         private void ClearFields()
@@ -82,26 +88,33 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                     cmdGame.Parameters.AddWithValue("@Name", txtGameTitle.Text.Trim());
                     cmdGame.Parameters.AddWithValue("@Desc", txtDescription.Text.Trim());
                     cmdGame.Parameters.AddWithValue("@Price", Convert.ToDecimal(txtPrice.Text));
-                    cmdGame.Parameters.AddWithValue("@Image", string.IsNullOrEmpty(imagePath) ? "null" : imagePath);
+                    if (string.IsNullOrEmpty(imagePath))
+                        cmdGame.Parameters.AddWithValue("@Image", DBNull.Value);
+                    else
+                        cmdGame.Parameters.AddWithValue("@Image", imagePath);
 
                     int newGameID = Convert.ToInt32(cmdGame.ExecuteScalar());
 
                     if (cboPlatInput.SelectedValue != null)
                     {
-                        string insertPlat = "INSERT INTO PlatformGame (PlatID, GameID) VALUES @PlatID, @GameID";
-                        SqlCommand cmdPlat = new SqlCommand(insertPlat, conn, transaction);
-                        cmdPlat.Parameters.AddWithValue("@PlatID", cboPlatInput.SelectedValue);
-                        cmdPlat.Parameters.AddWithValue("@GameID", newGameID);
-                        cmdPlat.ExecuteNonQuery();
+                        string insertPlat = "INSERT INTO PlatformGame (PlatID, GameID) VALUES (@PlatID, @GameID)";
+                        using (SqlCommand cmdPlat = new SqlCommand(insertPlat, conn, transaction))
+                        {
+                            cmdPlat.Parameters.AddWithValue("@PlatID", cboPlatInput.SelectedValue);
+                            cmdPlat.Parameters.AddWithValue("@GameID", newGameID);
+                            cmdPlat.ExecuteNonQuery();
+                        }
                     }
 
                     if (cboGener.SelectedValue != null)
                     {
-                        string insertCate = "INSERT INTO CategoryGame (GameID, CateID) VALUES @GameID, @CateID";
-                        SqlCommand cmdCate = new SqlCommand(insertCate, conn, transaction);
-                        cmdCate.Parameters.AddWithValue("@GameID", newGameID);
-                        cmdCate.Parameters.AddWithValue("@CateID", cboGener.SelectedValue);
-                        cmdCate.ExecuteNonQuery();
+                        string insertCate = "INSERT INTO CategoryGame (GameID, CateID) VALUES (@GameID, @CateID)";
+                        using (SqlCommand cmdCate = new SqlCommand(insertCate, conn, transaction))
+                        {
+                            cmdCate.Parameters.AddWithValue("@GameID", newGameID);
+                            cmdCate.Parameters.AddWithValue("@CateID", cboGener.SelectedValue);
+                            cmdCate.ExecuteNonQuery();
+                        }
                     }
 
                     transaction.Commit();
@@ -164,8 +177,32 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                 DataGridViewRow row = dgvGames.Rows[e.RowIndex];
                 txtGameID.Text = row.Cells["GameID"].Value.ToString();
                 txtGameTitle.Text = row.Cells["GameName"].Value.ToString();
+                if (row.Cells["PlatID"].Value != null && row.Cells["PlatID"].Value != DBNull.Value)
+                {
+                    cboPlatInput.SelectedValue = row.Cells["PlatID"].Value;
+                }
                 txtPrice.Text = row.Cells["BasePrice"].Value.ToString();
+                if (row.Cells["CateID"].Value != null && row.Cells["CateID"].Value != DBNull.Value)
+                {
+                    cboGener.SelectedValue = row.Cells["CateID"].Value;
+                }
                 txtDescription.Text = row.Cells["GameDescription"]?.Value?.ToString() ?? "";
+                string imgPath = row.Cells["GameImage"].Value?.ToString()?.Trim();
+                if (pbGame.Image != null)
+                {
+                    pbGame.Image.Dispose();
+                    pbGame.Image = null;
+                }
+                if (!string.IsNullOrEmpty(imgPath) && !imgPath.Equals("null", StringComparison.OrdinalIgnoreCase) && File.Exists(imgPath))
+                {
+                    pbGame.SizeMode = PictureBoxSizeMode.StretchImage;
+                    pbGame.Image = Image.FromFile(imgPath);
+                    imgPath = imgPath;
+                }
+                else
+                {
+                    imgPath = "";
+                }
             }
         }
 

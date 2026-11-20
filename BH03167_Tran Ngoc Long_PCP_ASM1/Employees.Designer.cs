@@ -195,6 +195,7 @@
             this.txtUser.ReadOnly = true;
             this.txtUser.Size = new System.Drawing.Size(297, 22);
             this.txtUser.TabIndex = 92;
+            this.txtUser.TextChanged += new System.EventHandler(this.txtUser_TextChanged);
             // 
             // label4
             // 
