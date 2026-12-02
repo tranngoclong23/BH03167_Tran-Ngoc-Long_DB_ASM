@@ -82,6 +82,7 @@
             this.dtpFrom.Location = new System.Drawing.Point(463, 54);
             this.dtpFrom.Margin = new System.Windows.Forms.Padding(4);
             this.dtpFrom.Name = "dtpFrom";
+            this.dtpFrom.ShowCheckBox = true;
             this.dtpFrom.Size = new System.Drawing.Size(204, 22);
             this.dtpFrom.TabIndex = 34;
             // 
@@ -102,6 +103,7 @@
             this.dtpTo.Location = new System.Drawing.Point(753, 54);
             this.dtpTo.Margin = new System.Windows.Forms.Padding(4);
             this.dtpTo.Name = "dtpTo";
+            this.dtpTo.ShowCheckBox = true;
             this.dtpTo.Size = new System.Drawing.Size(204, 22);
             this.dtpTo.TabIndex = 36;
             // 

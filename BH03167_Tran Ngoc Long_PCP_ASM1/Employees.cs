@@ -97,6 +97,8 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
             rdoActive.Checked = true;
             cboRole.SelectedIndex = 0;
             GenerateNextEmployeeID();
+            txtSearch.Clear();
+            cboRoleSearch.SelectedIndex = 0;
         }
 
         private void btnAdd_Click(object sender, EventArgs e)
@@ -163,10 +165,17 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                 new SqlParameter("@EmID", txtEmID.Text.Trim())
             };
 
-            DatabaseConnection.ExecuteNonQuery(query, p);
-            MessageBox.Show("Employee updated successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            LoadEmployee();
-            ClearFields();
+            try
+            {
+                DatabaseConnection.ExecuteNonQuery(query, p);
+                MessageBox.Show("Employee updated successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                LoadEmployee();
+                ClearFields();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error updating employee: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private void btnDelete_Click(object sender, EventArgs e)
@@ -181,25 +190,34 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                             WHERE EmID = @EmID";
             SqlParameter[] p = { new SqlParameter("@EmID", txtEmID.Text.Trim()) };
 
-            DatabaseConnection.ExecuteNonQuery(query, p);
-            MessageBox.Show("Employee deleted successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            LoadEmployee();
-            ClearFields();
+            try
+            {
+                DatabaseConnection.ExecuteNonQuery(query, p);
+                MessageBox.Show("Employee deleted successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                LoadEmployee();
+                ClearFields();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error deleting employee: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private void btnClear_Click(object sender, EventArgs e)
         {
             ClearFields();
+            LoadEmployee();
         }
 
         private void btnSearch_Click(object sender, EventArgs e)
         {
             string keyword = txtSearch.Text.Trim();
-            string query = "SELECT EmID, EmName, Phone, Email, Salary, EmRole, EmStatus FROM Employees " +
-                   "WHERE (EmName LIKE N'%" + keyword + "%' " +
-                   "OR EmID LIKE N'%" + keyword + "%' " +
-                   "OR Phone LIKE N'%" + keyword + "%')";
-            var sqlParams = new System.Collections.Generic.List<SqlParameter>();
+            string query = @"SELECT EmID, EmName, Phone, Email, Salary, EmRole, EmStatus FROM Employees
+                             WHERE (EmName LIKE @Keyword OR EmID LIKE @Keyword OR Phone LIKE @Keyword)";
+            var sqlParams = new System.Collections.Generic.List<SqlParameter>
+            {
+                new SqlParameter("@Keyword", "%" + keyword + "%")
+            };
 
             if (cboRoleSearch.SelectedItem != null && cboRoleSearch.SelectedItem.ToString() != "All Roles")
             {

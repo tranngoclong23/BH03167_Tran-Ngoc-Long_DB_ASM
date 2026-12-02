@@ -8,6 +8,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using System.Xml.Linq;
 
 namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
 {
@@ -25,8 +26,8 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
 
         private void LoadEmployeeInfo()
         {
-            txtEmID.Text = UserSession.EmployeeID.ToString();
-            txtEmName.Text = UserSession.EmployeeName.ToString();
+            txtEmID.Text = UserSession.EmployeeID ?? "";
+            txtEmName.Text = UserSession.EmployeeName ?? "";
         }
 
         private void InitCart()
@@ -47,11 +48,13 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
             string query = @"SELECT g.GameID, g.GameName, g.BasePrice, g.DiscountPercent
                             FROM Games g
                             WHERE EXISTS (SELECT 1 FROM KeyGame k WHERE k.GameID = g.GameID AND k.KeyStatus = 'Available')";
+            var sqlParams = new List<SqlParameter>();
             if (!string.IsNullOrEmpty(keyword))
             {
-                query += " AND g.GameName LIKE N'%" + keyword + "%'";
+                query += " AND g.GameName LIKE @Keyword";
+                sqlParams.Add(new SqlParameter("@Keyword", "%" + keyword + "%"));
             }
-            DataTable dt = DatabaseConnection.ExecuteQuery(query);
+            DataTable dt = DatabaseConnection.ExecuteQuery(query, sqlParams.ToArray());
 
             foreach (DataRow row in dt.Rows)
             {
@@ -78,9 +81,26 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
 
             int gameID = Convert.ToInt32(gameRow["GameID"]);
 
-            string query = @"SELECT TOP 1 KeyID, KeyCode FROM KeyGame WHERE GameID = " + gameID + " AND KeyStatus = 'Available' ORDER BY NEWID()";
+            var usedKeyIds = cartTable.AsEnumerable()
+                .Select(r => Convert.ToInt32(r["KeyID"]))
+                .ToList();
 
-            DataTable dtKey = DatabaseConnection.ExecuteQuery(query);
+            var sqlParams = new List<SqlParameter> { new SqlParameter("@GameID", gameID) };
+            string query = @"SELECT TOP 1 KeyID, KeyCode FROM KeyGame WHERE GameID = @GameID AND KeyStatus = 'Available'";
+            if (usedKeyIds.Count > 0)
+            {
+                var paramNames = new List<string>();
+                for (int i = 0; i < usedKeyIds.Count; i++)
+                {
+                    string pName = "@UsedKey" + i;
+                    paramNames.Add(pName);
+                    sqlParams.Add(new SqlParameter(pName, usedKeyIds[i]));
+                }
+                query += $" AND KeyID NOT IN ({string.Join(", ", paramNames)})";
+            }
+            query += " ORDER BY NEWID()";
+
+            DataTable dtKey = DatabaseConnection.ExecuteQuery(query, sqlParams.ToArray());
 
             if (dtKey.Rows.Count > 0)
             {
@@ -119,27 +139,40 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
 
         private void Payment_Load(object sender, EventArgs e)
         {
-
+            LoadEmployeeInfo();
         }
 
         private void btnComplete_Click(object sender, EventArgs e)
         {
+            if (string.IsNullOrEmpty(UserSession.EmployeeID))
+            {
+                MessageBox.Show("Employee session is missing. Please log in again!", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
             if (cartTable.Rows.Count == 0)
             {
                 MessageBox.Show("The shopping cart is empty!", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            string customerInput = txtCustomer.Text.Trim();
-            if (string.IsNullOrEmpty(customerInput))
+            string cusName = txtCustomer.Text.Trim();
+            string cusPhone = txtPhoneCus.Text.Trim();
+
+            if (string.IsNullOrEmpty(cusName) || string.IsNullOrEmpty(cusPhone))
             {
-                MessageBox.Show("Please enter customer name or phone!", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Please enter both customer name and phone number!", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            string payMethod = rdoCash.Checked ? "Cash" : (rdoBank.Checked ? "Bank Tranfer" : "Other");
+            string payMethod = rdoCash.Checked ? "Cash" : (rdoBank.Checked ? "Bank Transfer" : "Other");
             string status = chkCompleted.Checked ? "Completed" : "Pending";
-            decimal totalAmount = Convert.ToDecimal(txtTotalAmount.Text.Replace(".", "").Replace(",", ""));
+            if (!decimal.TryParse(txtTotalAmount.Text.Replace(".", "").Replace(",", ""), out decimal totalAmount))
+            {
+                MessageBox.Show("Invalid total amount!", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
 
             decimal commissionRate = 0.06m;
             decimal earnedCommission = (status == "Completed") ? (totalAmount * commissionRate) : 0;
@@ -148,101 +181,138 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
             {
                 conn.Open();
 
-                int cusID = 0;
-                string findCus = "SELECT CusID FROM Customers WHERE Phone = @Input OR CusName = @Input";
-                using (SqlCommand cmdFind = new SqlCommand(findCus, conn))
+                using (SqlTransaction transaction = conn.BeginTransaction())
                 {
-                    cmdFind.Parameters.AddWithValue("@Input", customerInput);
-                    object result = cmdFind.ExecuteScalar();
-                    if (result != null)
+                    try
                     {
-                        cusID = Convert.ToInt32(result);
-                    }
-                }
-                if (cusID == 0)
-                {
-                    string insertCus = @"INSERT INTO Customers (CusName, Phone, TotalOrders, RewardPoints, RankLevel)
-                            VALUES (@Name, @Phone, 0, 0, @Tier)";
-                    using (SqlCommand cmdInsert = new SqlCommand(insertCus, conn))
-                    {
-                        bool isPhone = long.TryParse(customerInput, out _);
-                        cmdInsert.Parameters.AddWithValue("@Phone", isPhone ? customerInput : "");
-                        cmdInsert.Parameters.AddWithValue("@Name", isPhone ? "Retail Customer" : customerInput);
-                        cusID = Convert.ToInt32(cmdInsert.ExecuteScalar());
-                    }
-                }
+                        int cusID = 0;
 
-                SqlTransaction transaction = conn.BeginTransaction();
-                try
-                {
-                    //them vao Order
-                    string insertOrder = @"INSERT INTO Orders (OrderDate, TotalAmount, PaymentStatus, PaymentMethod, CusID, EmID, Commission) 
-                                           VALUES (GETDATE(), @Total, @Status, @Method, @CusID, @EmID, @Commission);
-                                           SELECT SCOPE_IDENTITY();";
-                    SqlCommand cmdOrder = new SqlCommand(insertOrder, conn, transaction);
-                    cmdOrder.Parameters.AddWithValue("@Total", totalAmount);
-                    cmdOrder.Parameters.AddWithValue("@Status", status);
-                    cmdOrder.Parameters.AddWithValue("@Method", payMethod);
-                    cmdOrder.Parameters.AddWithValue("@CusID", cusID);
-                    cmdOrder.Parameters.AddWithValue("@EmID", UserSession.EmployeeID);
-                    cmdOrder.Parameters.AddWithValue("@Commission", earnedCommission);
-
-                    int orderID = Convert.ToInt32(cmdOrder.ExecuteScalar());
-
-                    //them vao oderdetails va update key status
-                    foreach(DataRow row in cartTable.Rows)
-                    {
-                        string insertDetails = @"INSERT INTO OrderDetails (UnitPrice, OrderID, GameID, KeyID) 
-                                                VALUES (@Price, @OrderID, @GameID, @KeyID)";
-                        SqlCommand cmdDetail = new SqlCommand(insertDetails, conn, transaction);
-                        cmdDetail.Parameters.AddWithValue("@Price", row["UnitPrice"]);
-                        cmdDetail.Parameters.AddWithValue("@OrderID", orderID);
-                        cmdDetail.Parameters.AddWithValue("@GameID", row["GameID"]);
-                        cmdDetail.Parameters.AddWithValue("@KeyID", row["KeyID"]);
-                        cmdDetail.ExecuteNonQuery();
-
-                        string updateKey = "UPDATE KeyGame SET KeyStatus = 'Sold' WHERE KeyID = @KeyID";
-                        SqlCommand cmdKey = new SqlCommand(updateKey, conn, transaction);
-                        cmdKey.Parameters.AddWithValue("@KeyID", row["KeyID"]);
-                        cmdKey.ExecuteNonQuery();
-                    }
-                    if (status == "Completed")
-                    {
-                        string updateCusOrder = @"UPDATE Customers
-                                                SET TotalOrders = TotalOders + 1,
-                                                    RankLevel = CASE
-                                                        WHEN TotalOders + >= 20 THEN 'Platinum'
-                                                        WHEN TotalOders + >= 10 THEN 'Gold'
-                                                        WHEN TotalOders + >= 4 THEN 'Silver'
-                                                        ELSE 'Bronze'
-                                                    END
-                                                WHERE CusID = @CusID";
-                        SqlCommand cmdCus = new SqlCommand(updateCusOrder, conn, transaction);
-                        cmdCus.Parameters.AddWithValue("@CusID", cusID);
-                        cmdCus.ExecuteNonQuery();
-
-                        if (earnedCommission > 0)
+                        // 1. Tìm khách hàng đã tồn tại theo Phone hoặc CusName
+                        string findCus = "SELECT TOP 1 CusID FROM Customers WHERE Phone = @Phone OR CusName = @Name";
+                        using (SqlCommand cmdFind = new SqlCommand(findCus, conn, transaction))
                         {
-                            string updateSalary = @"UPDATE Employees
-                                                  SET Salary = ISNULL(Salary, 0) + @EarnedC
-                                                  WHERE EmID = @EmID";
-                            SqlCommand cmdEm = new SqlCommand(updateSalary, conn, transaction);
-                            cmdEm.Parameters.AddWithValue("@EarnedC", earnedCommission);
-                            cmdEm.Parameters.AddWithValue("@EmID", UserSession.EmployeeID);
-                            cmdEm.ExecuteNonQuery();
+                            cmdFind.Parameters.AddWithValue("@Phone", cusPhone);
+                            cmdFind.Parameters.AddWithValue("@Name", cusName);
+                            object result = cmdFind.ExecuteScalar();
+                            if (result != null && result != DBNull.Value)
+                            {
+                                cusID = Convert.ToInt32(result);
+                            }
                         }
-                    }
 
-                    transaction.Commit();
-                    MessageBox.Show("Payment completed successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    cartTable.Clear();
-                    CalculateTotal();
-                    LoadCatelog("");
-                }
-                catch (Exception ex)
-                {
-                    transaction.Rollback();
-                    MessageBox.Show("Payment error: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        // 2. Nếu chưa có thì thêm khách mới với đủ Tên và SĐT
+                        if (cusID == 0)
+                        {
+                            string insertCus = @"INSERT INTO Customers (CusName, Phone, TotalOrders, RewardPoints, RankLevel)
+                                         VALUES (@Name, @Phone, 0, 0, @Tier);
+                                         SELECT SCOPE_IDENTITY();";
+
+                            using (SqlCommand cmdInsert = new SqlCommand(insertCus, conn, transaction))
+                            {
+                                cmdInsert.Parameters.AddWithValue("@Name", cusName);
+                                cmdInsert.Parameters.AddWithValue("@Phone", cusPhone);
+                                cmdInsert.Parameters.AddWithValue("@Tier", "Bronze");
+
+                                object newCusId = cmdInsert.ExecuteScalar();
+                                if (newCusId != null && newCusId != DBNull.Value)
+                                {
+                                    cusID = Convert.ToInt32(newCusId);
+                                }
+                            }
+                        }
+
+                        if (cusID <= 0)
+                        {
+                            throw new Exception("Unable to resolve or create customer.");
+                        }
+
+                        // 3. Thêm vào bảng Orders
+                        string insertOrder = @"INSERT INTO Orders (OrderDate, TotalAmount, PaymentStatus, PaymentMethod, CusID, EmID, Commission)
+                                       VALUES (GETDATE(), @Total, @Status, @Method, @CusID, @EmID, @Commission);
+                                       SELECT SCOPE_IDENTITY();";
+
+                        int orderID;
+                        using (SqlCommand cmdOrder = new SqlCommand(insertOrder, conn, transaction))
+                        {
+                            cmdOrder.Parameters.AddWithValue("@Total", totalAmount);
+                            cmdOrder.Parameters.AddWithValue("@Status", status);
+                            cmdOrder.Parameters.AddWithValue("@Method", payMethod);
+                            cmdOrder.Parameters.AddWithValue("@CusID", cusID);
+                            cmdOrder.Parameters.AddWithValue("@EmID", UserSession.EmployeeID);
+                            cmdOrder.Parameters.AddWithValue("@Commission", earnedCommission);
+
+                            object newOrderId = cmdOrder.ExecuteScalar();
+                            orderID = Convert.ToInt32(newOrderId);
+                        }
+
+                        // 4. Thêm vào OrderDetails và cập nhật trạng thái KeyGame
+                        foreach (DataRow row in cartTable.Rows)
+                        {
+                            string insertDetails = @"INSERT INTO OrderDetails (UnitPrice, OrderID, GameID, KeyID)
+                                             VALUES (@Price, @OrderID, @GameID, @KeyID)";
+                            using (SqlCommand cmdDetail = new SqlCommand(insertDetails, conn, transaction))
+                            {
+                                cmdDetail.Parameters.AddWithValue("@Price", row["UnitPrice"]);
+                                cmdDetail.Parameters.AddWithValue("@OrderID", orderID);
+                                cmdDetail.Parameters.AddWithValue("@GameID", row["GameID"]);
+                                cmdDetail.Parameters.AddWithValue("@KeyID", row["KeyID"]);
+                                cmdDetail.ExecuteNonQuery();
+                            }
+
+                            string updateKey = "UPDATE KeyGame SET KeyStatus = 'Sold' WHERE KeyID = @KeyID";
+                            using (SqlCommand cmdKey = new SqlCommand(updateKey, conn, transaction))
+                            {
+                                cmdKey.Parameters.AddWithValue("@KeyID", row["KeyID"]);
+                                cmdKey.ExecuteNonQuery();
+                            }
+                        }
+
+                        // 5. Cập nhật TotalOrders, RankLevel và hoa hồng nhân viên nếu đơn đã Completed
+                        if (status == "Completed")
+                        {
+                            string updateCusOrder = @"UPDATE Customers
+                                              SET RankLevel = CASE
+                                                  WHEN (ISNULL(TotalOrders, 0) + 1) >= 20 THEN 'Platinum'
+                                                  WHEN (ISNULL(TotalOrders, 0) + 1) >= 10 THEN 'Gold'
+                                                  WHEN (ISNULL(TotalOrders, 0) + 1) >= 4 THEN 'Silver'
+                                                  ELSE 'Bronze'
+                                              END,
+                                              TotalOrders = ISNULL(TotalOrders, 0) + 1
+                                              WHERE CusID = @CusID";
+
+                            using (SqlCommand cmdCus = new SqlCommand(updateCusOrder, conn, transaction))
+                            {
+                                cmdCus.Parameters.AddWithValue("@CusID", cusID);
+                                cmdCus.ExecuteNonQuery();
+                            }
+
+                            if (earnedCommission > 0)
+                            {
+                                string updateSalary = @"UPDATE Employees
+                                                SET Salary = ISNULL(Salary, 0) + @EarnedC
+                                                WHERE EmID = @EmID";
+                                using (SqlCommand cmdEm = new SqlCommand(updateSalary, conn, transaction))
+                                {
+                                    cmdEm.Parameters.AddWithValue("@EarnedC", earnedCommission);
+                                    cmdEm.Parameters.AddWithValue("@EmID", UserSession.EmployeeID);
+                                    cmdEm.ExecuteNonQuery();
+                                }
+                            }
+                        }
+
+                        transaction.Commit();
+                        MessageBox.Show("Payment completed successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        cartTable.Clear();
+                        txtCustomer.Clear();
+                        txtPhoneCus.Clear();
+                        CalculateTotal();
+                        LoadCatelog("");
+                    }
+                    catch (Exception ex)
+                    {
+                        transaction.Rollback();
+                        MessageBox.Show("Payment error: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    }
                 }
             }
         }
@@ -254,6 +324,8 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
             rdoCash.Checked = false;
             rdoBank.Checked = false;
             chkCompleted.Checked = false;
+            txtCustomer.Clear();
+            txtPhoneCus.Clear();
 
             MessageBox.Show("Transaction cancelled and cart cleared!", "Notice", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
@@ -320,14 +392,23 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
             }
         }
 
+        private string GetSearchKeyword()
+        {
+            if (txtSearch.ForeColor == Color.Gray && txtSearch.Text == "Search")
+            {
+                return "";
+            }
+            return txtSearch.Text.Trim();
+        }
+
         private void btnSearch_Click(object sender, EventArgs e)
         {
-            LoadCatelog(txtSearch.Text.Trim());
+            LoadCatelog(GetSearchKeyword());
         }
 
         private void txtSearch_TextChanged(object sender, EventArgs e)
         {
-            if (string.IsNullOrWhiteSpace(txtSearch.Text.Trim()))
+            if (string.IsNullOrWhiteSpace(GetSearchKeyword()))
             {
                 LoadCatelog("");
             }
@@ -337,8 +418,67 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
         {
             if (e.KeyCode == System.Windows.Forms.Keys.Enter)
             {
-                LoadCatelog(txtSearch.Text.Trim());
+                LoadCatelog(GetSearchKeyword());
                 e.SuppressKeyPress = true;
+            }
+        }
+
+        private void label10_Click(object sender, EventArgs e)
+        {
+
+        }
+
+        private void textBox1_TextChanged(object sender, EventArgs e)
+        {
+
+        }
+
+        private bool isAutoFilling = false;
+        private void txtCustomer_Leave(object sender, EventArgs e)
+        {
+            if (isAutoFilling) return;
+            string name = txtCustomer.Text.Trim();
+            if (string.IsNullOrEmpty(name)) return;
+
+            using (SqlConnection conn = DatabaseConnection.GetConnection())
+            {
+                conn.Open();
+                string sql = "SELECT TOP 1 Phone FROM Customers WHERE CusName = @Name";
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@Name", name);
+                    object phone = cmd.ExecuteScalar();
+                    if (phone != null && phone != DBNull.Value)
+                    {
+                        isAutoFilling = true;
+                        txtPhoneCus.Text = phone.ToString();
+                        isAutoFilling = false;
+                    }
+                }
+            }
+        }
+
+        private void txtPhoneCus_Leave(object sender, EventArgs e)
+        {
+            if (isAutoFilling) return;
+            string phone = txtPhoneCus.Text.Trim();
+            if (string.IsNullOrEmpty(phone)) return;
+
+            using (SqlConnection conn = DatabaseConnection.GetConnection())
+            {
+                conn.Open();
+                string sql = "SELECT TOP 1 CusName FROM Customers WHERE Phone = @Phone";
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@Phone", phone);
+                    object name = cmd.ExecuteScalar();
+                    if (name != null && name != DBNull.Value)
+                    {
+                        isAutoFilling = true;
+                        txtCustomer.Text = name.ToString();
+                        isAutoFilling = false;
+                    }
+                }
             }
         }
     }

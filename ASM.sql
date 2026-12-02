@@ -141,12 +141,14 @@ PaymentStatus nvarchar(50) default 'Pending',
 PaymentMethod nvarchar(50),
 CusID int,
 EmID varchar(50) not null,
+Commission decimal(18,2) default 0,
 constraint FK_Orders_Customers foreign key(CusID) 
 references Customers(CusID),
 constraint FK_Orders_Employees foreign key(EmID) 
 references Employees(EmID),
 );
-insert into Orders values('2026-09-15 09:30:00', 891000.00, 'Completed', N'Chuyển khoản', 1, 'EM00'),
+insert into Orders (OrderDate, TotalAmount, PaymentStatus, PaymentMethod, CusID, EmID) values
+('2026-09-15 09:30:00', 891000.00, 'Completed', N'Chuyển khoản', 1, 'EM00'),
 ('2026-09-16 14:15:00', 1290000.00, 'Completed', N'Tiền mặt', 2, 'EM03'),
 ('2026-09-20 10:00:00', 1266500.00, 'Completed', N'Ví MoMo', 3, 'EM02'),
 ('2026-09-22 16:45:00', 848000.00, 'Pending', N'Chuyển khoản', 1, 'EM04'),

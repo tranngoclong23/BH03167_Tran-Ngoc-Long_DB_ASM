@@ -55,7 +55,7 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                 UserSession.EmployeeName = dt.Rows[0]["EmName"].ToString();
                 UserSession.Role = dt.Rows[0]["EmRole"].ToString();
 
-                MessageBox.Show($"Login successful! Role: {UserSession.Role}", "Information", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show($"Login successful! Role: {UserSession.Role}", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
                 GameStore gameStore = new GameStore();
                 this.Hide();
@@ -70,6 +70,7 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
 
         private void btnCancel_Click(object sender, EventArgs e)
         {
+            MessageBox.Show("Close Application successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
             Application.Exit();
         }
     }

@@ -88,10 +88,17 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                 new SqlParameter("@GameID", cboSelectGame.SelectedValue)
             };
 
-            DatabaseConnection.ExecuteNonQuery(query, p);
-            MessageBox.Show("Activation key added successfully!", "Sucess", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            LoadKeys();
-            ClearFields();
+            try
+            {
+                DatabaseConnection.ExecuteNonQuery(query, p);
+                MessageBox.Show("Activation key added successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                LoadKeys();
+                ClearFields();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error adding key: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private void btnEdit_Click(object sender, EventArgs e)
@@ -99,6 +106,12 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
             if (selectedKeyID == 0)
             {
                 MessageBox.Show("Please select a key from the table to edit!", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (string.IsNullOrEmpty(txtKeyCode.Text.Trim()) || cboSelectGame.SelectedValue == null)
+            {
+                MessageBox.Show("Please select a game and enter the key code!", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -112,10 +125,17 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                 new SqlParameter("@KeyID", selectedKeyID)
             };
 
-            DatabaseConnection.ExecuteNonQuery(query, p);
-            MessageBox.Show("Activation key updated successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            LoadKeys();
-            ClearFields();
+            try
+            {
+                DatabaseConnection.ExecuteNonQuery(query, p);
+                MessageBox.Show("Activation key updated successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                LoadKeys();
+                ClearFields();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error updating key: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private void btnDelete_Click(object sender, EventArgs e)
@@ -129,10 +149,17 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
             string query = "DELETE FROM KeyGame WHERE KeyID = @KeyID";
             SqlParameter[] p = { new SqlParameter("@KeyID", selectedKeyID) };
 
-            DatabaseConnection.ExecuteNonQuery(query, p);
-            MessageBox.Show("Activation key deleted successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            LoadKeys();
-            ClearFields();
+            try
+            {
+                DatabaseConnection.ExecuteNonQuery(query, p);
+                MessageBox.Show("Activation key deleted successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                LoadKeys();
+                ClearFields();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error deleting key: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private void btnSearch_Click(object sender, EventArgs e)
@@ -141,8 +168,8 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
             string query = @"SELECT k.KeyID, g.GameName, p.PlatName, k.KeyCode, k.KeyStatus
                             FROM KeyGame k
                             JOIN Games g ON k.GameID = g.GameID
-                            JOIN PlatformGame pg ON pg.GameID = g.GameID
-                            JOIN Platforms p ON pg.PlatID = p.PlatID
+                            LEFT JOIN PlatformGame pg ON pg.GameID = g.GameID
+                            LEFT JOIN Platforms p ON pg.PlatID = p.PlatID
                             WHERE (k.KeyCode LIKE @Keyword OR g.GameName LIKE @Keyword)";
 
             var sqlParams = new System.Collections.Generic.List<SqlParameter>();
@@ -154,7 +181,7 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                 sqlParams.Add(new SqlParameter("@PlatID", platID));
             }
 
-            if (cboStatus.SelectedValue != null && cboStatus.SelectedItem.ToString() != "All status")
+            if (cboStatus.SelectedItem != null && cboStatus.SelectedItem.ToString() != "All Status")
             {
                 query += " AND k.KeyStatus = @Status";
                 sqlParams.Add(new SqlParameter("@Status", cboStatus.SelectedItem.ToString()));

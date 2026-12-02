@@ -30,7 +30,7 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                 cboTier.Items.Add("Bronze");
                 cboTier.Items.Add("Silver");
                 cboTier.Items.Add("Gold");
-                cboTier.Items.Add("Platium");
+                cboTier.Items.Add("Platinum");
                 cboTier.Items.Add("Diamond");
                 cboTier.SelectedIndex = 0;
 
@@ -38,7 +38,7 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                 cboMembership.Items.Add("Bronze");
                 cboMembership.Items.Add("Silver");
                 cboMembership.Items.Add("Gold");
-                cboMembership.Items.Add("Platium");
+                cboMembership.Items.Add("Platinum");
                 cboMembership.Items.Add("Diamond");
                 cboMembership.SelectedIndex = 0;
             }
@@ -57,21 +57,25 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
         private void ClearFields()
         {
             selectCusID = 0;
+            txtCusID.Clear();
             txtCusName.Clear();
             txtPhone.Clear();
             txtEmail.Clear();
             txtTotalOrder.Clear();
             txtRewardPoints.Clear();
             cboMembership.SelectedIndex = 0;
+            txtSearch.Clear();
+            cboTier.SelectedIndex = 0;
         }
 
         private void btnSearch_Click(object sender, EventArgs e)
         {
             string keyword = txtSearch.Text.Trim();
-            string query = "SELECT CusID, CusName, Phone, Email, TotalOrders, RewardPoints, RankLevel FROM Customers WHERE (CusName LIKE @Keyword OR Phone LIKE @Keyword)";
+            string query = @"SELECT CusID, CusName, Phone, Email, TotalOrders, RewardPoints, RankLevel FROM Customers WHERE Phone LIKE @Keyword";
+                       
             var sqlParams = new System.Collections.Generic.List<SqlParameter>();
             sqlParams.Add(new SqlParameter("@Keyword", "%" + keyword + "%"));
-            if (cboTier.SelectedItem != null && cboTier.SelectedItem.ToString() != "All Tier")
+            if (cboTier.SelectedItem != null && cboTier.SelectedItem.ToString() != "All Tiers")
             {
                 query += " AND RankLevel = @Tier";
                 sqlParams.Add(new SqlParameter("@Tier", cboTier.SelectedItem.ToString()));
@@ -98,10 +102,17 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                 new SqlParameter("@Tier", membership)
             };
 
-            DatabaseConnection.ExecuteNonQuery(query, p);
-            MessageBox.Show("Customer added successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            LoadCustomer();
-            ClearFields();
+            try
+            {
+                DatabaseConnection.ExecuteNonQuery(query, p);
+                MessageBox.Show("Customer added successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                LoadCustomer();
+                ClearFields();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error adding customer: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private void btnEdit_Click(object sender, EventArgs e)
@@ -126,10 +137,17 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                 new SqlParameter("@ID", selectCusID)
             };
 
-            DatabaseConnection.ExecuteNonQuery(query, p);
-            MessageBox.Show("Customer updated successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            LoadCustomer();
-            ClearFields();
+            try
+            {
+                DatabaseConnection.ExecuteNonQuery(query, p);
+                MessageBox.Show("Customer updated successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                LoadCustomer();
+                ClearFields();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error updating customer: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private void btnDelete_Click(object sender, EventArgs e)
@@ -144,15 +162,23 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                             WHERE CusID = @ID";
             SqlParameter[] p = { new SqlParameter("@ID", selectCusID) };
 
-            DatabaseConnection.ExecuteNonQuery(query, p);
-            MessageBox.Show("Customer deleted successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            LoadCustomer();
-            ClearFields();
+            try
+            {
+                DatabaseConnection.ExecuteNonQuery(query, p);
+                MessageBox.Show("Customer deleted successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                LoadCustomer();
+                ClearFields();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error deleting customer: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private void btnClear_Click(object sender, EventArgs e)
         {
             ClearFields();
+            LoadCustomer();
         }
 
         private void dgvCustomers_CellClick(object sender, DataGridViewCellEventArgs e)

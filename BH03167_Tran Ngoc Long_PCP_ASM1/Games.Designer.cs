@@ -51,6 +51,8 @@
             this.btnClear = new System.Windows.Forms.Button();
             this.dgvGames = new System.Windows.Forms.DataGridView();
             this.btnUpImage = new System.Windows.Forms.Button();
+            this.txtDiscount = new System.Windows.Forms.TextBox();
+            this.label8 = new System.Windows.Forms.Label();
             ((System.ComponentModel.ISupportInitialize)(this.pbGame)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.dgvGames)).BeginInit();
             this.SuspendLayout();
@@ -98,9 +100,9 @@
             // pbGame
             // 
             this.pbGame.BackColor = System.Drawing.Color.White;
-            this.pbGame.Location = new System.Drawing.Point(457, 88);
+            this.pbGame.Location = new System.Drawing.Point(466, 147);
             this.pbGame.Name = "pbGame";
-            this.pbGame.Size = new System.Drawing.Size(256, 179);
+            this.pbGame.Size = new System.Drawing.Size(247, 158);
             this.pbGame.SizeMode = System.Windows.Forms.PictureBoxSizeMode.StretchImage;
             this.pbGame.TabIndex = 37;
             this.pbGame.TabStop = false;
@@ -122,7 +124,7 @@
             // 
             this.txtGameID.Enabled = false;
             this.txtGameID.Location = new System.Drawing.Point(114, 88);
-            this.txtGameID.Margin = new System.Windows.Forms.Padding(2, 2, 2, 2);
+            this.txtGameID.Margin = new System.Windows.Forms.Padding(2);
             this.txtGameID.Name = "txtGameID";
             this.txtGameID.ReadOnly = true;
             this.txtGameID.Size = new System.Drawing.Size(247, 20);
@@ -144,7 +146,7 @@
             // txtGameTitle
             // 
             this.txtGameTitle.Location = new System.Drawing.Point(114, 128);
-            this.txtGameTitle.Margin = new System.Windows.Forms.Padding(2, 2, 2, 2);
+            this.txtGameTitle.Margin = new System.Windows.Forms.Padding(2);
             this.txtGameTitle.Name = "txtGameTitle";
             this.txtGameTitle.Size = new System.Drawing.Size(247, 20);
             this.txtGameTitle.TabIndex = 42;
@@ -186,7 +188,7 @@
             // txtPrice
             // 
             this.txtPrice.Location = new System.Drawing.Point(114, 206);
-            this.txtPrice.Margin = new System.Windows.Forms.Padding(2, 2, 2, 2);
+            this.txtPrice.Margin = new System.Windows.Forms.Padding(2);
             this.txtPrice.Name = "txtPrice";
             this.txtPrice.Size = new System.Drawing.Size(247, 20);
             this.txtPrice.TabIndex = 46;
@@ -218,7 +220,7 @@
             this.label7.BackColor = System.Drawing.Color.Transparent;
             this.label7.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.label7.ForeColor = System.Drawing.SystemColors.HighlightText;
-            this.label7.Location = new System.Drawing.Point(20, 283);
+            this.label7.Location = new System.Drawing.Point(372, 84);
             this.label7.Margin = new System.Windows.Forms.Padding(2, 0, 2, 0);
             this.label7.Name = "label7";
             this.label7.Size = new System.Drawing.Size(93, 20);
@@ -227,16 +229,16 @@
             // 
             // txtDescription
             // 
-            this.txtDescription.Location = new System.Drawing.Point(114, 285);
-            this.txtDescription.Margin = new System.Windows.Forms.Padding(2, 2, 2, 2);
+            this.txtDescription.Location = new System.Drawing.Point(466, 86);
+            this.txtDescription.Margin = new System.Windows.Forms.Padding(2);
             this.txtDescription.Multiline = true;
             this.txtDescription.Name = "txtDescription";
-            this.txtDescription.Size = new System.Drawing.Size(247, 60);
+            this.txtDescription.Size = new System.Drawing.Size(247, 46);
             this.txtDescription.TabIndex = 50;
             // 
             // btnAdd
             // 
-            this.btnAdd.Location = new System.Drawing.Point(457, 281);
+            this.btnAdd.Location = new System.Drawing.Point(466, 319);
             this.btnAdd.Name = "btnAdd";
             this.btnAdd.Size = new System.Drawing.Size(55, 28);
             this.btnAdd.TabIndex = 51;
@@ -246,7 +248,7 @@
             // 
             // btnEdit
             // 
-            this.btnEdit.Location = new System.Drawing.Point(518, 281);
+            this.btnEdit.Location = new System.Drawing.Point(527, 319);
             this.btnEdit.Name = "btnEdit";
             this.btnEdit.Size = new System.Drawing.Size(55, 28);
             this.btnEdit.TabIndex = 52;
@@ -256,17 +258,17 @@
             // 
             // btnDelete
             // 
-            this.btnDelete.Location = new System.Drawing.Point(597, 281);
+            this.btnDelete.Location = new System.Drawing.Point(597, 319);
             this.btnDelete.Name = "btnDelete";
             this.btnDelete.Size = new System.Drawing.Size(55, 28);
             this.btnDelete.TabIndex = 53;
-            this.btnDelete.Text = "Delete";
+            this.btnDelete.Text = "Inactive";
             this.btnDelete.UseVisualStyleBackColor = true;
             this.btnDelete.Click += new System.EventHandler(this.btnDelete_Click);
             // 
             // btnClear
             // 
-            this.btnClear.Location = new System.Drawing.Point(658, 281);
+            this.btnClear.Location = new System.Drawing.Point(658, 319);
             this.btnClear.Name = "btnClear";
             this.btnClear.Size = new System.Drawing.Size(55, 28);
             this.btnClear.TabIndex = 54;
@@ -289,20 +291,42 @@
             // 
             this.btnUpImage.BackgroundImage = global::BH03167_Tran_Ngoc_Long_PCP_ASM1.Properties.Resources.iconUpLoad;
             this.btnUpImage.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
-            this.btnUpImage.Location = new System.Drawing.Point(735, 88);
+            this.btnUpImage.Location = new System.Drawing.Point(719, 147);
             this.btnUpImage.Name = "btnUpImage";
             this.btnUpImage.Size = new System.Drawing.Size(48, 30);
             this.btnUpImage.TabIndex = 56;
             this.btnUpImage.UseVisualStyleBackColor = true;
             this.btnUpImage.Click += new System.EventHandler(this.btnUpImage_Click);
             // 
+            // txtDiscount
+            // 
+            this.txtDiscount.Location = new System.Drawing.Point(114, 285);
+            this.txtDiscount.Margin = new System.Windows.Forms.Padding(2);
+            this.txtDiscount.Name = "txtDiscount";
+            this.txtDiscount.Size = new System.Drawing.Size(247, 20);
+            this.txtDiscount.TabIndex = 58;
+            // 
+            // label8
+            // 
+            this.label8.AutoSize = true;
+            this.label8.BackColor = System.Drawing.Color.Transparent;
+            this.label8.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.label8.ForeColor = System.Drawing.SystemColors.HighlightText;
+            this.label8.Location = new System.Drawing.Point(20, 283);
+            this.label8.Margin = new System.Windows.Forms.Padding(2, 0, 2, 0);
+            this.label8.Name = "label8";
+            this.label8.Size = new System.Drawing.Size(76, 20);
+            this.label8.TabIndex = 57;
+            this.label8.Text = "Discount:";
+            // 
             // Games
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.BackColor = System.Drawing.Color.Black;
-            this.BackgroundImage = global::BH03167_Tran_Ngoc_Long_PCP_ASM1.Properties.Resources.MainGame;
             this.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
+            this.Controls.Add(this.txtDiscount);
+            this.Controls.Add(this.label8);
             this.Controls.Add(this.btnUpImage);
             this.Controls.Add(this.dgvGames);
             this.Controls.Add(this.btnClear);
@@ -360,5 +384,7 @@
         private System.Windows.Forms.Button btnClear;
         private System.Windows.Forms.DataGridView dgvGames;
         private System.Windows.Forms.Button btnUpImage;
+        private System.Windows.Forms.TextBox txtDiscount;
+        private System.Windows.Forms.Label label8;
     }
 }

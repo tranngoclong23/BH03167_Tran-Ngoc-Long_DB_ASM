@@ -59,6 +59,12 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
             {
                 dgvODetails.DataSource = null;
             }
+            txtSearch.Clear();
+            dtpFrom.Value = DateTime.Today;
+            dtpTo.Value = DateTime.Today;
+
+            dtpFrom.Checked = false;
+            dtpTo.Checked = false;
         }
 
         private void btnPrint_Click(object sender, EventArgs e)
@@ -87,11 +93,11 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
 
         private void dgvODetails_CellClick(object sender, DataGridViewCellEventArgs e)
         {
-            if (e.RowIndex >= 0)
-            {
-                int orderID = Convert.ToInt32(dgvODetails.Rows[e.RowIndex].Cells["OrderID"].Value);
-                LoadOrderDetails(orderID);
-            }
+            //if (e.RowIndex >= 0)
+            //{
+            //    int orderID = Convert.ToInt32(dgvODetails.Rows[e.RowIndex].Cells["OrderID"].Value);
+            //    LoadOrderDetails(orderID);
+            //}
         }
 
         private void btnSearch_Click(object sender, EventArgs e)
@@ -101,16 +107,17 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                             e.EmName AS Cashier, o. TotalAmount, o.PaymentMethod, o.PaymentStatus
                             FROM Orders o
                             LEFT JOIN Customers c on o.CusID = c.CusID
-                            JOIN Employees e on o.EmID = e.EmID
-                            WHERE (c.Phone LIKE @Search OR o.OrderID LIKE @Search)
-                            AND o.OrderDate BETWEEN @From AND @To";
-            SqlParameter[] p =
+                            LEFT JOIN Employees e on o.EmID = e.EmID
+                            WHERE (c.Phone LIKE @Search OR o.OrderID LIKE @Search)";
+            var sqlParams = new System.Collections.Generic.List<SqlParameter> { new SqlParameter("@Search", "%" + search + "%") };
+
+            if (dtpFrom.Checked && dtpTo.Checked)
             {
-                new SqlParameter("@Search", "%" + search + "%"),
-                new SqlParameter("@From", dtpFrom.Value.Date),
-                new SqlParameter("@To", dtpTo.Value.Date.AddDays(1).AddSeconds(-1))
-            };
-            dgvOrders.DataSource = DatabaseConnection.ExecuteQuery(query, p);
+                query += " AND o.OrderDate BETWEEN @From AND @To";
+                sqlParams.Add(new SqlParameter("@From", dtpFrom.Value.Date));
+                sqlParams.Add(new SqlParameter("@To", dtpTo.Value.Date.AddDays(1).AddSeconds(-1)));
+            }
+            dgvOrders.DataSource = DatabaseConnection.ExecuteQuery(query, sqlParams.ToArray());
         }
 
         private void dgvOrders_CellClick(object sender, DataGridViewCellEventArgs e)
