@@ -35,34 +35,46 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
             cartTable = new DataTable();
             cartTable.Columns.Add("GameID", typeof(int));
             cartTable.Columns.Add("GameTitle", typeof(string));
+            cartTable.Columns.Add("PlatID", typeof(int));
+            cartTable.Columns.Add("Platform", typeof(string));
             cartTable.Columns.Add("UnitPrice", typeof(decimal));
             cartTable.Columns.Add("KeyID", typeof(int));
             cartTable.Columns.Add("KeyCode", typeof(string));
 
             dgvProduct.DataSource = cartTable;
+            if (dgvProduct.Columns["GameID"] != null) dgvProduct.Columns["GameID"].Visible = false;
+            if (dgvProduct.Columns["PlatID"] != null) dgvProduct.Columns["PlatID"].Visible = false;
+            if (dgvProduct.Columns["KeyID"] != null) dgvProduct.Columns["KeyID"].Visible = false;
         }
 
         private void LoadCatelog(string keyword)
         {
             flpGames.Controls.Clear();
-            string query = @"SELECT g.GameID, g.GameName, g.BasePrice, g.DiscountPercent
+            string query = @"SELECT g.GameID, g.GameName, p.PlatID, p.PlatName, g.BasePrice, g.DiscountPercent
                             FROM Games g
-                            WHERE EXISTS (SELECT 1 FROM KeyGame k WHERE k.GameID = g.GameID AND k.KeyStatus = 'Available')";
+                            JOIN PlatformGame pg ON g.GameID = pg.GameID
+                            JOIN Platforms p ON pg.PlatID = p.PlatID
+                            WHERE pg.Status = 'Active'
+                              AND EXISTS (
+                                  SELECT 1 FROM KeyGame k
+                                  WHERE k.GameID = g.GameID AND k.PlatID = p.PlatID AND k.KeyStatus = 'Available'
+                              )";
             var sqlParams = new List<SqlParameter>();
             if (!string.IsNullOrEmpty(keyword))
             {
                 query += " AND g.GameName LIKE @Keyword";
                 sqlParams.Add(new SqlParameter("@Keyword", "%" + keyword + "%"));
             }
+            query += " ORDER BY g.GameName, p.PlatName";
             DataTable dt = DatabaseConnection.ExecuteQuery(query, sqlParams.ToArray());
 
             foreach (DataRow row in dt.Rows)
             {
                 Button btnGame = new Button();
-                btnGame.Width = 120;
-                btnGame.Height = 80;
+                btnGame.Width = 125;
+                btnGame.Height = 88;
                 decimal finalPrice = Convert.ToDecimal(row["BasePrice"]) * (1 - Convert.ToDecimal(row["DiscountPercent"]) / 100);
-                btnGame.Text = $"{row["GameName"]}\n{finalPrice:N0} VND";
+                btnGame.Text = $"{row["GameName"]}\n({row["PlatName"]})\n{finalPrice:N0} VND";
 
                 //luu thong tin vao btnGame
                 btnGame.Tag = row;
@@ -80,13 +92,22 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
             if (gameRow == null) return;
 
             int gameID = Convert.ToInt32(gameRow["GameID"]);
+            int platID = Convert.ToInt32(gameRow["PlatID"]);
+            string platName = gameRow["PlatName"].ToString();
 
             var usedKeyIds = cartTable.AsEnumerable()
                 .Select(r => Convert.ToInt32(r["KeyID"]))
                 .ToList();
 
-            var sqlParams = new List<SqlParameter> { new SqlParameter("@GameID", gameID) };
-            string query = @"SELECT TOP 1 KeyID, KeyCode FROM KeyGame WHERE GameID = @GameID AND KeyStatus = 'Available'";
+            var sqlParams = new List<SqlParameter>
+            {
+                new SqlParameter("@GameID", gameID),
+                new SqlParameter("@PlatID", platID)
+            };
+            string query = @"SELECT TOP 1 k.KeyID, k.KeyCode
+                             FROM KeyGame k
+                             JOIN PlatformGame pg ON k.GameID = pg.GameID AND k.PlatID = pg.PlatID
+                             WHERE k.GameID = @GameID AND k.PlatID = @PlatID AND k.KeyStatus = 'Available' AND pg.Status = 'Active'";
             if (usedKeyIds.Count > 0)
             {
                 var paramNames = new List<string>();
@@ -96,7 +117,7 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                     paramNames.Add(pName);
                     sqlParams.Add(new SqlParameter(pName, usedKeyIds[i]));
                 }
-                query += $" AND KeyID NOT IN ({string.Join(", ", paramNames)})";
+                query += $" AND k.KeyID NOT IN ({string.Join(", ", paramNames)})";
             }
             query += " ORDER BY NEWID()";
 
@@ -110,13 +131,13 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                 string gameTitle = gameRow["GameName"].ToString();
                 decimal finalPrice = Convert.ToDecimal(gameRow["BasePrice"]) * (1 - Convert.ToDecimal(gameRow["DiscountPercent"]) / 100);
 
-                cartTable.Rows.Add(gameID, gameTitle, finalPrice, keyID, keyCode);
+                cartTable.Rows.Add(gameID, gameTitle, platID, platName, finalPrice, keyID, keyCode);
 
                 CalculateTotal();
             }
             else
             {
-                MessageBox.Show("This game is out of keys!", "Information", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show($"\"{gameRow["GameName"]}\" ({platName}) is out of keys or inactive!", "Information", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
 
@@ -248,6 +269,29 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                         // 4. Thêm vào OrderDetails và cập nhật trạng thái KeyGame
                         foreach (DataRow row in cartTable.Rows)
                         {
+                            string checkPlatStatus = "SELECT Status FROM PlatformGame WHERE GameID = @GameID AND PlatID = @PlatID";
+                            using (SqlCommand cmdStatus = new SqlCommand(checkPlatStatus, conn, transaction))
+                            {
+                                cmdStatus.Parameters.AddWithValue("@GameID", row["GameID"]);
+                                cmdStatus.Parameters.AddWithValue("@PlatID", row["PlatID"]);
+                                object statusObj = cmdStatus.ExecuteScalar();
+                                if (statusObj == null || statusObj.ToString() != "Active")
+                                {
+                                    throw new Exception($"\"{row["GameTitle"]}\" ({row["Platform"]}) is currently Inactive and cannot be sold.");
+                                }
+                            }
+
+                            string updateKey = "UPDATE KeyGame SET KeyStatus = 'Sold' WHERE KeyID = @KeyID AND KeyStatus = 'Available'";
+                            using (SqlCommand cmdKey = new SqlCommand(updateKey, conn, transaction))
+                            {
+                                cmdKey.Parameters.AddWithValue("@KeyID", row["KeyID"]);
+                                int affected = cmdKey.ExecuteNonQuery();
+                                if (affected == 0)
+                                {
+                                    throw new Exception($"Key \"{row["KeyCode"]}\" is no longer available.");
+                                }
+                            }
+
                             string insertDetails = @"INSERT INTO OrderDetails (UnitPrice, OrderID, GameID, KeyID)
                                              VALUES (@Price, @OrderID, @GameID, @KeyID)";
                             using (SqlCommand cmdDetail = new SqlCommand(insertDetails, conn, transaction))
@@ -257,13 +301,6 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                                 cmdDetail.Parameters.AddWithValue("@GameID", row["GameID"]);
                                 cmdDetail.Parameters.AddWithValue("@KeyID", row["KeyID"]);
                                 cmdDetail.ExecuteNonQuery();
-                            }
-
-                            string updateKey = "UPDATE KeyGame SET KeyStatus = 'Sold' WHERE KeyID = @KeyID";
-                            using (SqlCommand cmdKey = new SqlCommand(updateKey, conn, transaction))
-                            {
-                                cmdKey.Parameters.AddWithValue("@KeyID", row["KeyID"]);
-                                cmdKey.ExecuteNonQuery();
                             }
                         }
 

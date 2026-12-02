@@ -53,6 +53,11 @@
             this.btnUpImage = new System.Windows.Forms.Button();
             this.txtDiscount = new System.Windows.Forms.TextBox();
             this.label8 = new System.Windows.Forms.Label();
+            this.lblStatusSearch = new System.Windows.Forms.Label();
+            this.cboStatusSearch = new System.Windows.Forms.ComboBox();
+            this.lblStatus = new System.Windows.Forms.Label();
+            this.rdoActive = new System.Windows.Forms.RadioButton();
+            this.rdoInactive = new System.Windows.Forms.RadioButton();
             ((System.ComponentModel.ISupportInitialize)(this.pbGame)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.dgvGames)).BeginInit();
             this.SuspendLayout();
@@ -62,7 +67,7 @@
             this.txtSearch.ForeColor = System.Drawing.Color.Black;
             this.txtSearch.Location = new System.Drawing.Point(24, 44);
             this.txtSearch.Name = "txtSearch";
-            this.txtSearch.Size = new System.Drawing.Size(337, 20);
+            this.txtSearch.Size = new System.Drawing.Size(210, 20);
             this.txtSearch.TabIndex = 32;
             // 
             // label6
@@ -71,7 +76,7 @@
             this.label6.BackColor = System.Drawing.Color.Transparent;
             this.label6.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.label6.ForeColor = System.Drawing.SystemColors.HighlightText;
-            this.label6.Location = new System.Drawing.Point(375, 45);
+            this.label6.Location = new System.Drawing.Point(248, 45);
             this.label6.Margin = new System.Windows.Forms.Padding(2, 0, 2, 0);
             this.label6.Name = "label6";
             this.label6.Size = new System.Drawing.Size(68, 20);
@@ -81,18 +86,18 @@
             // cboPlatSearch
             // 
             this.cboPlatSearch.FormattingEnabled = true;
-            this.cboPlatSearch.Location = new System.Drawing.Point(457, 44);
+            this.cboPlatSearch.Location = new System.Drawing.Point(322, 44);
             this.cboPlatSearch.Name = "cboPlatSearch";
-            this.cboPlatSearch.Size = new System.Drawing.Size(256, 21);
+            this.cboPlatSearch.Size = new System.Drawing.Size(165, 21);
             this.cboPlatSearch.TabIndex = 35;
             // 
             // btnSearch
             // 
             this.btnSearch.BackgroundImage = global::BH03167_Tran_Ngoc_Long_PCP_ASM1.Properties.Resources.searchIcon;
             this.btnSearch.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Zoom;
-            this.btnSearch.Location = new System.Drawing.Point(735, 42);
+            this.btnSearch.Location = new System.Drawing.Point(712, 42);
             this.btnSearch.Name = "btnSearch";
-            this.btnSearch.Size = new System.Drawing.Size(109, 23);
+            this.btnSearch.Size = new System.Drawing.Size(100, 23);
             this.btnSearch.TabIndex = 36;
             this.btnSearch.UseVisualStyleBackColor = true;
             this.btnSearch.Click += new System.EventHandler(this.btnSearch_Click);
@@ -258,9 +263,9 @@
             // 
             // btnDelete
             // 
-            this.btnDelete.Location = new System.Drawing.Point(597, 319);
+            this.btnDelete.Location = new System.Drawing.Point(592, 319);
             this.btnDelete.Name = "btnDelete";
-            this.btnDelete.Size = new System.Drawing.Size(55, 28);
+            this.btnDelete.Size = new System.Drawing.Size(65, 28);
             this.btnDelete.TabIndex = 53;
             this.btnDelete.Text = "Inactive";
             this.btnDelete.UseVisualStyleBackColor = true;
@@ -268,7 +273,7 @@
             // 
             // btnClear
             // 
-            this.btnClear.Location = new System.Drawing.Point(658, 319);
+            this.btnClear.Location = new System.Drawing.Point(663, 319);
             this.btnClear.Name = "btnClear";
             this.btnClear.Size = new System.Drawing.Size(55, 28);
             this.btnClear.TabIndex = 54;
@@ -283,7 +288,7 @@
             this.dgvGames.Location = new System.Drawing.Point(24, 369);
             this.dgvGames.Name = "dgvGames";
             this.dgvGames.RowHeadersWidth = 51;
-            this.dgvGames.Size = new System.Drawing.Size(558, 166);
+            this.dgvGames.Size = new System.Drawing.Size(788, 175);
             this.dgvGames.TabIndex = 55;
             this.dgvGames.CellClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.dgvGames_CellClick);
             // 
@@ -319,12 +324,80 @@
             this.label8.TabIndex = 57;
             this.label8.Text = "Discount:";
             // 
+            // lblStatusSearch
+            // 
+            this.lblStatusSearch.AutoSize = true;
+            this.lblStatusSearch.BackColor = System.Drawing.Color.Transparent;
+            this.lblStatusSearch.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.lblStatusSearch.ForeColor = System.Drawing.SystemColors.HighlightText;
+            this.lblStatusSearch.Location = new System.Drawing.Point(499, 45);
+            this.lblStatusSearch.Margin = new System.Windows.Forms.Padding(2, 0, 2, 0);
+            this.lblStatusSearch.Name = "lblStatusSearch";
+            this.lblStatusSearch.Size = new System.Drawing.Size(55, 20);
+            this.lblStatusSearch.TabIndex = 59;
+            this.lblStatusSearch.Text = "Status";
+            // 
+            // cboStatusSearch
+            // 
+            this.cboStatusSearch.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.cboStatusSearch.FormattingEnabled = true;
+            this.cboStatusSearch.Location = new System.Drawing.Point(559, 44);
+            this.cboStatusSearch.Name = "cboStatusSearch";
+            this.cboStatusSearch.Size = new System.Drawing.Size(135, 21);
+            this.cboStatusSearch.TabIndex = 60;
+            // 
+            // lblStatus
+            // 
+            this.lblStatus.AutoSize = true;
+            this.lblStatus.BackColor = System.Drawing.Color.Transparent;
+            this.lblStatus.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.lblStatus.ForeColor = System.Drawing.SystemColors.HighlightText;
+            this.lblStatus.Location = new System.Drawing.Point(20, 322);
+            this.lblStatus.Margin = new System.Windows.Forms.Padding(2, 0, 2, 0);
+            this.lblStatus.Name = "lblStatus";
+            this.lblStatus.Size = new System.Drawing.Size(60, 20);
+            this.lblStatus.TabIndex = 61;
+            this.lblStatus.Text = "Status:";
+            // 
+            // rdoActive
+            // 
+            this.rdoActive.AutoSize = true;
+            this.rdoActive.BackColor = System.Drawing.Color.Transparent;
+            this.rdoActive.Checked = true;
+            this.rdoActive.Font = new System.Drawing.Font("Microsoft Sans Serif", 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.rdoActive.ForeColor = System.Drawing.SystemColors.HighlightText;
+            this.rdoActive.Location = new System.Drawing.Point(114, 324);
+            this.rdoActive.Name = "rdoActive";
+            this.rdoActive.Size = new System.Drawing.Size(64, 21);
+            this.rdoActive.TabIndex = 62;
+            this.rdoActive.TabStop = true;
+            this.rdoActive.Text = "Active";
+            this.rdoActive.UseVisualStyleBackColor = false;
+            // 
+            // rdoInactive
+            // 
+            this.rdoInactive.AutoSize = true;
+            this.rdoInactive.BackColor = System.Drawing.Color.Transparent;
+            this.rdoInactive.Font = new System.Drawing.Font("Microsoft Sans Serif", 10F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.rdoInactive.ForeColor = System.Drawing.SystemColors.HighlightText;
+            this.rdoInactive.Location = new System.Drawing.Point(200, 324);
+            this.rdoInactive.Name = "rdoInactive";
+            this.rdoInactive.Size = new System.Drawing.Size(74, 21);
+            this.rdoInactive.TabIndex = 63;
+            this.rdoInactive.Text = "Inactive";
+            this.rdoInactive.UseVisualStyleBackColor = false;
+            // 
             // Games
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.BackColor = System.Drawing.Color.Black;
             this.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
+            this.Controls.Add(this.rdoInactive);
+            this.Controls.Add(this.rdoActive);
+            this.Controls.Add(this.lblStatus);
+            this.Controls.Add(this.cboStatusSearch);
+            this.Controls.Add(this.lblStatusSearch);
             this.Controls.Add(this.txtDiscount);
             this.Controls.Add(this.label8);
             this.Controls.Add(this.btnUpImage);
@@ -386,5 +459,10 @@
         private System.Windows.Forms.Button btnUpImage;
         private System.Windows.Forms.TextBox txtDiscount;
         private System.Windows.Forms.Label label8;
+        private System.Windows.Forms.Label lblStatusSearch;
+        private System.Windows.Forms.ComboBox cboStatusSearch;
+        private System.Windows.Forms.Label lblStatus;
+        private System.Windows.Forms.RadioButton rdoActive;
+        private System.Windows.Forms.RadioButton rdoInactive;
     }
 }

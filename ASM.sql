@@ -108,14 +108,15 @@ select * from CategoryGame
 create table PlatformGame(
 PlatID int not null,
 GameID int not null,
+Status nvarchar(20) not null default 'Active',
 primary key(PlatID,GameID),
 constraint FK_PlatformGame_Platforms foreign key(PlatID) 
 references Platforms(PlatID) on delete cascade,
 constraint FK_PlatformGame_Games foreign key(GameID) 
 references Games(GameID) on delete cascade,
 );
-insert into PlatformGame(PlatID, GameID)
-values(1, 1),(1, 2),(2, 2),(1, 3),(2, 4);
+insert into PlatformGame(PlatID, GameID, Status)
+values(1, 1, 'Active'),(1, 2, 'Active'),(2, 2, 'Active'),(1, 3, 'Active'),(2, 4, 'Active'),(1, 5, 'Active');
 select * from PlatformGame
 
 create table KeyGame(
@@ -123,14 +124,17 @@ KeyID int identity(1,1) primary key,
 KeyCode varchar(100) not null unique,
 KeyStatus nvarchar(20) default 'Available',
 GameID int not null,
-constraint FK_KeyGame_Games foreign key(GameID) 
-references Games(GameID) on delete cascade,
+PlatID int not null,
+constraint FK_KeyGame_PlatformGame foreign key(PlatID, GameID) 
+references PlatformGame(PlatID, GameID) on delete cascade,
 );
-insert into KeyGame values('CP2077-AAAA-BBBB-1111', 'Sold', 1),
-('CP2077-CCCC-DDDD-2222', 'Available', 1),
-('ELDEN-EEEE-FFFF-3333', 'Sold', 2),
-('FC25-GGGG-HHHH-4444', 'Available', 3),
-('RE4-IIII-JJJJ-5555', 'Available', 4);
+insert into KeyGame (KeyCode, KeyStatus, GameID, PlatID) values
+('CP2077-AAAA-BBBB-1111', 'Sold', 1, 1),
+('CP2077-CCCC-DDDD-2222', 'Available', 1, 1),
+('ELDEN-EEEE-FFFF-3333', 'Sold', 2, 1),
+('FC25-GGGG-HHHH-4444', 'Available', 3, 1),
+('RE4-IIII-JJJJ-5555', 'Available', 4, 2),
+('ELDEN-PS55-KKKK-6666', 'Available', 2, 2);
 select * from KeyGame
 
 create table Orders(

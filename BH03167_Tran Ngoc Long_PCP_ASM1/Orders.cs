@@ -34,10 +34,11 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
         {
             try
             {
-                string query = @"SELECT od.OrderDetailID, g.GameName, od.UnitPrice, k.KeyCode
+                string query = @"SELECT od.OrderDetailID, g.GameName, p.PlatName AS Platform, od.UnitPrice, k.KeyCode
                             FROM OrderDetails od
                             JOIN Games g on od.GameID = g.GameID
                             JOIN KeyGame k on od.KeyID = k.KeyID
+                            LEFT JOIN Platforms p on k.PlatID = p.PlatID
                             WHERE od.OrderID = @OrderID";
                 SqlParameter[] p = { new SqlParameter("@OrderID", orderID) };
                 dgvODetails.DataSource = DatabaseConnection.ExecuteQuery(query, p);

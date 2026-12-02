@@ -53,14 +53,22 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
             }
         }
 
-        private void LoadKeys()
+        private void LoadKeys(string whereClause = "", SqlParameter[] parameters = null)
         {
-            string query = @"SELECT k.KeyID, g.GameName, p.PlatName, k.KeyCode, k.KeyStatus
+            string query = @"SELECT k.KeyID, k.GameID, g.GameName, k.PlatID, p.PlatName, k.KeyCode, k.KeyStatus, pg.Status AS SaleStatus
                             FROM KeyGame k
                             JOIN Games g ON k.GameID = g.GameID
-                            JOIN PlatformGame pg ON g.GameID = pg.GameID
-                            JOIN Platforms p ON pg.PlatID = p.PlatID";
-            dgvKeyGame.DataSource = DatabaseConnection.ExecuteQuery(query);
+                            JOIN Platforms p ON k.PlatID = p.PlatID
+                            LEFT JOIN PlatformGame pg ON k.GameID = pg.GameID AND k.PlatID = pg.PlatID";
+            if (!string.IsNullOrEmpty(whereClause))
+            {
+                query += " WHERE " + whereClause;
+            }
+            dgvKeyGame.DataSource = DatabaseConnection.ExecuteQuery(query, parameters);
+            if (dgvKeyGame.Columns["GameID"] != null)
+                dgvKeyGame.Columns["GameID"].Visible = false;
+            if (dgvKeyGame.Columns["PlatID"] != null)
+                dgvKeyGame.Columns["PlatID"].Visible = false;
         }
 
         private void ClearFields()
@@ -68,24 +76,68 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
             selectedKeyID = 0;
             txtKeyCode.Clear();
             rdoAvailable.Checked = true;
+            if (cboPlatform.Items.Count > 0)
+            {
+                cboPlatform.SelectedIndex = 0;
+            }
+        }
+
+        private bool TryGetKeyInputs(out int gameID, out int platID, out string keyCode, out string status)
+        {
+            gameID = 0;
+            platID = 0;
+            keyCode = txtKeyCode.Text.Trim();
+            status = rdoAvailable.Checked ? "Available" : "Sold";
+
+            if (cboSelectGame.SelectedValue == null || !int.TryParse(cboSelectGame.SelectedValue.ToString(), out gameID) || gameID <= 0)
+            {
+                MessageBox.Show("Please select a valid game!", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
+
+            if (cboPlatform.SelectedValue == null || !int.TryParse(cboPlatform.SelectedValue.ToString(), out platID) || platID <= 0)
+            {
+                MessageBox.Show("Please select a specific platform (not '-- All Platforms --')!", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
+
+            if (string.IsNullOrEmpty(keyCode))
+            {
+                MessageBox.Show("Please enter the key code!", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
+
+            string checkPlatGame = "SELECT COUNT(*) FROM PlatformGame WHERE GameID = @GameID AND PlatID = @PlatID";
+            SqlParameter[] checkParams =
+            {
+                new SqlParameter("@GameID", gameID),
+                new SqlParameter("@PlatID", platID)
+            };
+            object countObj = DatabaseConnection.ExecuteScalar(checkPlatGame, checkParams);
+            if (countObj == null || Convert.ToInt32(countObj) == 0)
+            {
+                MessageBox.Show($"\"{cboSelectGame.Text}\" is not configured on platform \"{cboPlatform.Text}\". Please add it in Games first!", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
+
+            return true;
         }
 
         private void btnAdd_Click(object sender, EventArgs e)
         {
-            if (string.IsNullOrEmpty(txtKeyCode.Text) || cboSelectGame.SelectedValue == null)
+            if (!TryGetKeyInputs(out int gameID, out int platID, out string keyCode, out string status))
             {
-                MessageBox.Show("Please select a game and enter the key code!", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            string status = rdoAvailable.Checked ? "Available" : "Sold";
-            string query = "INSERT INTO KeyGame(KeyCode, KeyStatus, GameID) VALUES (@Code, @Status, @GameID)";
+            string query = "INSERT INTO KeyGame(KeyCode, KeyStatus, GameID, PlatID) VALUES (@Code, @Status, @GameID, @PlatID)";
 
             SqlParameter[] p =
             {
-                new SqlParameter("@Code", txtKeyCode.Text.Trim()),
+                new SqlParameter("@Code", keyCode),
                 new SqlParameter("@Status", status),
-                new SqlParameter("@GameID", cboSelectGame.SelectedValue)
+                new SqlParameter("@GameID", gameID),
+                new SqlParameter("@PlatID", platID)
             };
 
             try
@@ -109,19 +161,18 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                 return;
             }
 
-            if (string.IsNullOrEmpty(txtKeyCode.Text.Trim()) || cboSelectGame.SelectedValue == null)
+            if (!TryGetKeyInputs(out int gameID, out int platID, out string keyCode, out string status))
             {
-                MessageBox.Show("Please select a game and enter the key code!", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            string status = rdoAvailable.Checked ? "Available" : "Sold";
-            string query = "UPDATE KeyGame SET KeyCode = @Code, KeyStatus = @Status, GameID = @GameID WHERE KeyID = @KeyID";
+            string query = "UPDATE KeyGame SET KeyCode = @Code, KeyStatus = @Status, GameID = @GameID, PlatID = @PlatID WHERE KeyID = @KeyID";
             SqlParameter[] p =
             {
-                new SqlParameter("@Code", txtKeyCode.Text.Trim()),
+                new SqlParameter("@Code", keyCode),
                 new SqlParameter("@Status", status),
-                new SqlParameter("@GameID", cboSelectGame.SelectedValue),
+                new SqlParameter("@GameID", gameID),
+                new SqlParameter("@PlatID", platID),
                 new SqlParameter("@KeyID", selectedKeyID)
             };
 
@@ -165,29 +216,26 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
         private void btnSearch_Click(object sender, EventArgs e)
         {
             string keyword = txtSearch.Text.Trim();
-            string query = @"SELECT k.KeyID, g.GameName, p.PlatName, k.KeyCode, k.KeyStatus
-                            FROM KeyGame k
-                            JOIN Games g ON k.GameID = g.GameID
-                            LEFT JOIN PlatformGame pg ON pg.GameID = g.GameID
-                            LEFT JOIN Platforms p ON pg.PlatID = p.PlatID
-                            WHERE (k.KeyCode LIKE @Keyword OR g.GameName LIKE @Keyword)";
+            string whereClause = "(k.KeyCode LIKE @Keyword OR g.GameName LIKE @Keyword)";
 
-            var sqlParams = new System.Collections.Generic.List<SqlParameter>();
-            sqlParams.Add(new SqlParameter("@Keyword", "%" + keyword + "%"));
+            var sqlParams = new List<SqlParameter>
+            {
+                new SqlParameter("@Keyword", "%" + keyword + "%")
+            };
 
             if (cboPlatform.SelectedValue != null && int.TryParse(cboPlatform.SelectedValue.ToString(), out int platID) && platID > 0)
             {
-                query += " AND pg.PlatID = @PlatID";
+                whereClause += " AND k.PlatID = @PlatID";
                 sqlParams.Add(new SqlParameter("@PlatID", platID));
             }
 
             if (cboStatus.SelectedItem != null && cboStatus.SelectedItem.ToString() != "All Status")
             {
-                query += " AND k.KeyStatus = @Status";
+                whereClause += " AND k.KeyStatus = @Status";
                 sqlParams.Add(new SqlParameter("@Status", cboStatus.SelectedItem.ToString()));
             }
 
-            dgvKeyGame.DataSource = DatabaseConnection.ExecuteQuery(query, sqlParams.ToArray());
+            LoadKeys(whereClause, sqlParams.ToArray());
         }
 
         private void dgvKeyGame_CellClick(object sender, DataGridViewCellEventArgs e)
@@ -204,8 +252,14 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                 else
                     rdoSold.Checked = true;
 
-                string gameName = row.Cells["GameName"].Value.ToString();
-                cboSelectGame.Text = gameName;
+                if (row.Cells["GameID"]?.Value != null && row.Cells["GameID"].Value != DBNull.Value)
+                {
+                    cboSelectGame.SelectedValue = row.Cells["GameID"].Value;
+                }
+                if (row.Cells["PlatID"]?.Value != null && row.Cells["PlatID"].Value != DBNull.Value)
+                {
+                    cboPlatform.SelectedValue = row.Cells["PlatID"].Value;
+                }
             }
         }
     }

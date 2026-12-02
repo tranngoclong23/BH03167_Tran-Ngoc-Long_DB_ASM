@@ -15,6 +15,9 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
     public partial class Games : UserControl
     {
         private string imagePath = "";
+        private int selectedGameID = 0;
+        private int selectedPlatID = 0;
+        private string selectedStatus = "Active";
         public Games()
         {
             InitializeComponent();
@@ -43,13 +46,19 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
             cboGener.DataSource = DatabaseConnection.ExecuteQuery(qCate);
             cboGener.DisplayMember = "CateName";
             cboGener.ValueMember = "CateID";
+
+            cboStatusSearch.Items.Clear();
+            cboStatusSearch.Items.Add("All Status");
+            cboStatusSearch.Items.Add("Active");
+            cboStatusSearch.Items.Add("Inactive");
+            cboStatusSearch.SelectedIndex = 0;
         }
 
         private void LoadGame(string whereClause = "", SqlParameter[] parameters = null)
         {
             string query = @"SELECT g.GameID, g.GameName, p.PlatID, p.PlatName, g.BasePrice, 
-                            (SELECT COUNT(*) FROM KeyGame k WHERE k.GameID = g.GameID AND k.KeyStatus = 'Available') AS InStock, cg.CateID, g.DiscountPercent,
-                            g.GameDescription, g.GameImage
+                            (SELECT COUNT(*) FROM KeyGame k WHERE k.GameID = g.GameID AND k.PlatID = pg.PlatID AND k.KeyStatus = 'Available') AS InStock,
+                            pg.Status, cg.CateID, g.DiscountPercent, g.GameDescription, g.GameImage
                             FROM Games g
                             LEFT JOIN PlatformGame pg ON g.GameID = pg.GameID
                             LEFT JOIN Platforms p ON pg.PlatID = p.PlatID
@@ -67,11 +76,16 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
 
         private void ClearFields()
         {
+            selectedGameID = 0;
+            selectedPlatID = 0;
+            selectedStatus = "Active";
             txtGameID.Clear();
             txtGameTitle.Clear();
             txtPrice.Clear();
             txtDiscount.Text = "0";
             txtDescription.Clear();
+            rdoActive.Checked = true;
+            btnDelete.Text = "Inactive";
             if (pbGame.Image != null)
             {
                 pbGame.Image.Dispose();
@@ -82,6 +96,10 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
             if (cboPlatSearch.Items.Count > 0)
             {
                 cboPlatSearch.SelectedIndex = 0;
+            }
+            if (cboStatusSearch.Items.Count > 0)
+            {
+                cboStatusSearch.SelectedIndex = 0;
             }
         }
 
@@ -117,19 +135,13 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
             return true;
         }
 
-        private void InsertGameRelations(SqlConnection conn, SqlTransaction transaction, int gameID)
+        private string GetSelectedStatus()
         {
-            if (cboPlatInput.SelectedValue != null && cboPlatInput.SelectedValue != DBNull.Value)
-            {
-                string insertPlat = "INSERT INTO PlatformGame (PlatID, GameID) VALUES (@PlatID, @GameID)";
-                using (SqlCommand cmdPlat = new SqlCommand(insertPlat, conn, transaction))
-                {
-                    cmdPlat.Parameters.AddWithValue("@PlatID", cboPlatInput.SelectedValue);
-                    cmdPlat.Parameters.AddWithValue("@GameID", gameID);
-                    cmdPlat.ExecuteNonQuery();
-                }
-            }
+            return rdoActive.Checked ? "Active" : "Inactive";
+        }
 
+        private void InsertCategoryRelation(SqlConnection conn, SqlTransaction transaction, int gameID)
+        {
             if (cboGener.SelectedValue != null && cboGener.SelectedValue != DBNull.Value)
             {
                 string insertCate = "INSERT INTO CategoryGame (GameID, CateID) VALUES (@GameID, @CateID)";
@@ -155,6 +167,14 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                 return;
             }
 
+            if (cboPlatInput.SelectedValue == null || !int.TryParse(cboPlatInput.SelectedValue.ToString(), out int platID))
+            {
+                MessageBox.Show("Please select a Platform!", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            string status = GetSelectedStatus();
+
             using (SqlConnection conn = DatabaseConnection.GetConnection())
             {
                 conn.Open();
@@ -163,36 +183,73 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                 {
                     try
                     {
-                        string query = @"INSERT INTO Games (GameName, GameDescription, BasePrice, DiscountPercent, GameImage, ReleaseDate, Publisher)
-                                 VALUES (@Name, @Desc, @Price, @Discount, @Image, GETDATE(), 'Standard Publisher');
-                                 SELECT SCOPE_IDENTITY();";
-
-                        int newGameID;
-                        using (SqlCommand cmdGame = new SqlCommand(query, conn, transaction))
+                        int targetGameID = 0;
+                        using (SqlCommand cmdFindGame = new SqlCommand("SELECT TOP 1 GameID FROM Games WHERE LOWER(GameName) = LOWER(@Name)", conn, transaction))
                         {
-                            cmdGame.Parameters.AddWithValue("@Name", gameName);
-                            cmdGame.Parameters.AddWithValue("@Desc", txtDescription.Text.Trim());
-                            cmdGame.Parameters.AddWithValue("@Price", basePrice);
-                            cmdGame.Parameters.AddWithValue("@Discount", discountPercent);
-
-                            if (string.IsNullOrEmpty(imagePath))
-                                cmdGame.Parameters.AddWithValue("@Image", DBNull.Value);
-                            else
-                                cmdGame.Parameters.AddWithValue("@Image", imagePath);
-
-                            object scalarId = cmdGame.ExecuteScalar();
-                            if (scalarId == null || scalarId == DBNull.Value)
+                            cmdFindGame.Parameters.AddWithValue("@Name", gameName);
+                            object existingId = cmdFindGame.ExecuteScalar();
+                            if (existingId != null && existingId != DBNull.Value)
                             {
-                                throw new Exception("Failed to retrieve the new Game ID.");
+                                targetGameID = Convert.ToInt32(existingId);
                             }
-
-                            newGameID = Convert.ToInt32(scalarId);
                         }
 
-                        InsertGameRelations(conn, transaction, newGameID);
+                        if (targetGameID == 0)
+                        {
+                            string query = @"INSERT INTO Games (GameName, GameDescription, BasePrice, DiscountPercent, GameImage, ReleaseDate, Publisher)
+                                     VALUES (@Name, @Desc, @Price, @Discount, @Image, GETDATE(), 'Standard Publisher');
+                                     SELECT SCOPE_IDENTITY();";
+
+                            using (SqlCommand cmdGame = new SqlCommand(query, conn, transaction))
+                            {
+                                cmdGame.Parameters.AddWithValue("@Name", gameName);
+                                cmdGame.Parameters.AddWithValue("@Desc", txtDescription.Text.Trim());
+                                cmdGame.Parameters.AddWithValue("@Price", basePrice);
+                                cmdGame.Parameters.AddWithValue("@Discount", discountPercent);
+
+                                if (string.IsNullOrEmpty(imagePath))
+                                    cmdGame.Parameters.AddWithValue("@Image", DBNull.Value);
+                                else
+                                    cmdGame.Parameters.AddWithValue("@Image", imagePath);
+
+                                object scalarId = cmdGame.ExecuteScalar();
+                                if (scalarId == null || scalarId == DBNull.Value)
+                                {
+                                    throw new Exception("Failed to retrieve the new Game ID.");
+                                }
+
+                                targetGameID = Convert.ToInt32(scalarId);
+                            }
+
+                            InsertCategoryRelation(conn, transaction, targetGameID);
+                        }
+                        else
+                        {
+                            string checkPlatSql = "SELECT COUNT(*) FROM PlatformGame WHERE GameID = @GameID AND PlatID = @PlatID";
+                            using (SqlCommand cmdCheck = new SqlCommand(checkPlatSql, conn, transaction))
+                            {
+                                cmdCheck.Parameters.AddWithValue("@GameID", targetGameID);
+                                cmdCheck.Parameters.AddWithValue("@PlatID", platID);
+                                if (Convert.ToInt32(cmdCheck.ExecuteScalar()) > 0)
+                                {
+                                    transaction.Rollback();
+                                    MessageBox.Show("This game already exists on the selected platform!", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                                    return;
+                                }
+                            }
+                        }
+
+                        string insertPlat = "INSERT INTO PlatformGame (PlatID, GameID, Status) VALUES (@PlatID, @GameID, @Status)";
+                        using (SqlCommand cmdPlat = new SqlCommand(insertPlat, conn, transaction))
+                        {
+                            cmdPlat.Parameters.AddWithValue("@PlatID", platID);
+                            cmdPlat.Parameters.AddWithValue("@GameID", targetGameID);
+                            cmdPlat.Parameters.AddWithValue("@Status", status);
+                            cmdPlat.ExecuteNonQuery();
+                        }
 
                         transaction.Commit();
-                        MessageBox.Show("Game added successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        MessageBox.Show("Game platform entry added successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         LoadGame();
                         ClearFields();
                     }
@@ -218,6 +275,14 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                 return;
             }
 
+            if (cboPlatInput.SelectedValue == null || !int.TryParse(cboPlatInput.SelectedValue.ToString(), out int newPlatID))
+            {
+                MessageBox.Show("Please select a Platform!", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            string status = GetSelectedStatus();
+
             using (SqlConnection conn = DatabaseConnection.GetConnection())
             {
                 conn.Open();
@@ -242,19 +307,73 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                             cmdEdit.ExecuteNonQuery();
                         }
 
-                        using (SqlCommand cmdDelPlat = new SqlCommand("DELETE FROM PlatformGame WHERE GameID = @GameID", conn, transaction))
-                        {
-                            cmdDelPlat.Parameters.AddWithValue("@GameID", gameID);
-                            cmdDelPlat.ExecuteNonQuery();
-                        }
-
                         using (SqlCommand cmdDelCate = new SqlCommand("DELETE FROM CategoryGame WHERE GameID = @GameID", conn, transaction))
                         {
                             cmdDelCate.Parameters.AddWithValue("@GameID", gameID);
                             cmdDelCate.ExecuteNonQuery();
                         }
+                        InsertCategoryRelation(conn, transaction, gameID);
 
-                        InsertGameRelations(conn, transaction, gameID);
+                        if (selectedPlatID == 0)
+                        {
+                            string insertPlat = "INSERT INTO PlatformGame (PlatID, GameID, Status) VALUES (@PlatID, @GameID, @Status)";
+                            using (SqlCommand cmdInsertPlat = new SqlCommand(insertPlat, conn, transaction))
+                            {
+                                cmdInsertPlat.Parameters.AddWithValue("@PlatID", newPlatID);
+                                cmdInsertPlat.Parameters.AddWithValue("@GameID", gameID);
+                                cmdInsertPlat.Parameters.AddWithValue("@Status", status);
+                                cmdInsertPlat.ExecuteNonQuery();
+                            }
+                        }
+                        else if (newPlatID == selectedPlatID)
+                        {
+                            string updatePlat = "UPDATE PlatformGame SET Status = @Status WHERE GameID = @GameID AND PlatID = @PlatID";
+                            using (SqlCommand cmdUpdatePlat = new SqlCommand(updatePlat, conn, transaction))
+                            {
+                                cmdUpdatePlat.Parameters.AddWithValue("@Status", status);
+                                cmdUpdatePlat.Parameters.AddWithValue("@GameID", gameID);
+                                cmdUpdatePlat.Parameters.AddWithValue("@PlatID", selectedPlatID);
+                                cmdUpdatePlat.ExecuteNonQuery();
+                            }
+                        }
+                        else
+                        {
+                            string checkTarget = "SELECT COUNT(*) FROM PlatformGame WHERE GameID = @GameID AND PlatID = @NewPlatID";
+                            using (SqlCommand cmdCheckTarget = new SqlCommand(checkTarget, conn, transaction))
+                            {
+                                cmdCheckTarget.Parameters.AddWithValue("@GameID", gameID);
+                                cmdCheckTarget.Parameters.AddWithValue("@NewPlatID", newPlatID);
+                                if (Convert.ToInt32(cmdCheckTarget.ExecuteScalar()) > 0)
+                                {
+                                    transaction.Rollback();
+                                    MessageBox.Show("This game already has an entry on the target platform!", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                                    return;
+                                }
+                            }
+
+                            string checkKeys = "SELECT COUNT(*) FROM KeyGame WHERE GameID = @GameID AND PlatID = @OldPlatID";
+                            using (SqlCommand cmdCheckKeys = new SqlCommand(checkKeys, conn, transaction))
+                            {
+                                cmdCheckKeys.Parameters.AddWithValue("@GameID", gameID);
+                                cmdCheckKeys.Parameters.AddWithValue("@OldPlatID", selectedPlatID);
+                                if (Convert.ToInt32(cmdCheckKeys.ExecuteScalar()) > 0)
+                                {
+                                    transaction.Rollback();
+                                    MessageBox.Show("Cannot change platform because this platform already has activation keys. Use Add to add the new platform instead!", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                                    return;
+                                }
+                            }
+
+                            string updatePlat = "UPDATE PlatformGame SET PlatID = @NewPlatID, Status = @Status WHERE GameID = @GameID AND PlatID = @OldPlatID";
+                            using (SqlCommand cmdUpdatePlat = new SqlCommand(updatePlat, conn, transaction))
+                            {
+                                cmdUpdatePlat.Parameters.AddWithValue("@NewPlatID", newPlatID);
+                                cmdUpdatePlat.Parameters.AddWithValue("@Status", status);
+                                cmdUpdatePlat.Parameters.AddWithValue("@GameID", gameID);
+                                cmdUpdatePlat.Parameters.AddWithValue("@OldPlatID", selectedPlatID);
+                                cmdUpdatePlat.ExecuteNonQuery();
+                            }
+                        }
 
                         transaction.Commit();
                         MessageBox.Show("Game updated successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -272,25 +391,43 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
 
         private void btnDelete_Click(object sender, EventArgs e)
         {
-            if (!int.TryParse(txtGameID.Text.Trim(), out int gameID))
+            if (selectedGameID <= 0 || selectedPlatID <= 0)
             {
-                MessageBox.Show("Please select a game from the table to delete!", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Please select a game platform row from the table!", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
+            string newStatus = selectedStatus == "Active" ? "Inactive" : "Active";
+            string actionDesc = newStatus == "Inactive"
+                ? "stop selling (set Inactive)"
+                : "resume selling (set Active)";
+
+            DialogResult confirm = MessageBox.Show(
+                $"Do you want to {actionDesc} \"{txtGameTitle.Text.Trim()}\" on platform \"{cboPlatInput.Text}\"?",
+                "Confirm Status Change",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+
+            if (confirm != DialogResult.Yes) return;
+
             try
             {
-                string query = @"DELETE FROM Games WHERE GameID = @ID";
-                SqlParameter[] p = { new SqlParameter("@ID", gameID) };
+                string query = "UPDATE PlatformGame SET Status = @Status WHERE GameID = @GameID AND PlatID = @PlatID";
+                SqlParameter[] p =
+                {
+                    new SqlParameter("@Status", newStatus),
+                    new SqlParameter("@GameID", selectedGameID),
+                    new SqlParameter("@PlatID", selectedPlatID)
+                };
 
                 DatabaseConnection.ExecuteNonQuery(query, p);
-                MessageBox.Show("Game deleted successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show($"Platform status updated to {newStatus}!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 LoadGame();
                 ClearFields();
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Error deleting game: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Error updating status: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -299,11 +436,17 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
             if (e.RowIndex >= 0)
             {
                 DataGridViewRow row = dgvGames.Rows[e.RowIndex];
-                txtGameID.Text = row.Cells["GameID"]?.Value?.ToString() ?? "";
+                selectedGameID = int.TryParse(row.Cells["GameID"]?.Value?.ToString(), out int gid) ? gid : 0;
+                selectedPlatID = (row.Cells["PlatID"]?.Value != null && row.Cells["PlatID"].Value != DBNull.Value)
+                    ? Convert.ToInt32(row.Cells["PlatID"].Value)
+                    : 0;
+                selectedStatus = row.Cells["Status"]?.Value?.ToString() ?? "Active";
+
+                txtGameID.Text = selectedGameID > 0 ? selectedGameID.ToString() : "";
                 txtGameTitle.Text = row.Cells["GameName"]?.Value?.ToString() ?? "";
-                if (row.Cells["PlatID"]?.Value != null && row.Cells["PlatID"].Value != DBNull.Value)
+                if (selectedPlatID > 0)
                 {
-                    cboPlatInput.SelectedValue = row.Cells["PlatID"].Value;
+                    cboPlatInput.SelectedValue = selectedPlatID;
                 }
                 txtPrice.Text = row.Cells["BasePrice"]?.Value?.ToString() ?? "";
                 if (row.Cells["CateID"]?.Value != null && row.Cells["CateID"].Value != DBNull.Value)
@@ -312,6 +455,18 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
                 }    
                 txtDiscount.Text = row.Cells["DiscountPercent"]?.Value?.ToString() ?? "0";
                 txtDescription.Text = row.Cells["GameDescription"]?.Value?.ToString() ?? "";
+
+                if (selectedStatus == "Inactive")
+                {
+                    rdoInactive.Checked = true;
+                    btnDelete.Text = "Activate";
+                }
+                else
+                {
+                    rdoActive.Checked = true;
+                    btnDelete.Text = "Inactive";
+                }
+
                 string imgPath = row.Cells["GameImage"]?.Value?.ToString().Trim() ?? "";
                 if (pbGame.Image != null)
                 {
@@ -364,6 +519,12 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
             {
                 whereClause += " AND pg.PlatID = @PlatID";
                 sqlParams.Add(new SqlParameter("@PlatID", platID));
+            }
+
+            if (cboStatusSearch.SelectedItem != null && cboStatusSearch.SelectedItem.ToString() != "All Status")
+            {
+                whereClause += " AND pg.Status = @Status";
+                sqlParams.Add(new SqlParameter("@Status", cboStatusSearch.SelectedItem.ToString()));
             }
 
             LoadGame(whereClause, sqlParams.ToArray());
