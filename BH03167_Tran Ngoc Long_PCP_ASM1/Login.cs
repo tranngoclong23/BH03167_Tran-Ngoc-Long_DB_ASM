@@ -73,5 +73,13 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
             MessageBox.Show("Close Application successfully!", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
             Application.Exit();
         }
+
+        private void linkLabel1_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
+        {
+            Register signIn = new Register();
+            this.Hide();
+            signIn.ShowDialog();
+            this.Close();
+        }
     }
 }

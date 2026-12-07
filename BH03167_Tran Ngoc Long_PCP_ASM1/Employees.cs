@@ -16,7 +16,7 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
         public Employees()
         {
             InitializeComponent();
-            if (UserSession.Role != "Admin")
+            if (UserSession.Role != "Manager")
             {
                 MessageBox.Show("You do not have permission to access this screen!", "Access Denied", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 this.Parent?.Controls.Remove(this);
@@ -33,12 +33,12 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
             {
                 cboRoleSearch.Items.Clear();
                 cboRoleSearch.Items.Add("All Roles");
-                cboRoleSearch.Items.Add("Admin");
+                cboRoleSearch.Items.Add("Manager");
                 cboRoleSearch.Items.Add("Staff");
                 cboRoleSearch.SelectedIndex = 0;
 
                 cboRole.Items.Clear();
-                cboRole.Items.Add("Admin");
+                cboRole.Items.Add("Manager");
                 cboRole.Items.Add("Staff");
                 cboRole.SelectedIndex = 0;
             }

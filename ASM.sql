@@ -32,7 +32,6 @@ insert into Employees (EmID ,EmName, Pass, Phone, Email, Salary, EmRole, EmStatu
 ('EM04',N'Trịnh Xuân Dương', '123', '0127492749', 'duongtrinh@gmail.com', 9000000, 'Staff', 'Active');
 select * from Employees
 
-
 create table Customers (
 CusID int identity(1,1) primary key not null,
 CusName nvarchar(100) not null,
@@ -158,6 +157,12 @@ insert into Orders (OrderDate, TotalAmount, PaymentStatus, PaymentMethod, CusID,
 ('2026-09-22 16:45:00', 848000.00, 'Pending', N'Chuyển khoản', 1, 'EM04'),
 ('2026-09-25 11:20:00', 375000.00, 'Completed', N'Tiền mặt', 5, 'EM03');
 select * from Orders
+update Orders set PaymentMethod = N'Bank Transfer' where OrderID = 1
+update Orders set PaymentMethod = N'Cash' where OrderID = 2
+update Orders set PaymentMethod = N'Bank Transfer' where OrderID = 3
+update Orders set PaymentMethod = N'Bank Transfer' where OrderID = 4
+update Orders set PaymentMethod = N'Cash' where OrderID = 5
+update Orders set PaymentMethod = N'Cash' where OrderID = 7
 
 create table OrderDetails(
 OrderDetailID int identity(1,1) primary key,

@@ -41,6 +41,11 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
 
         }
 
+        private void GameStore_Load(object sender, EventArgs e)
+        {
+            //this.WindowState = FormWindowState.Maximized;
+        }
+
         private void categoriesToolStripMenuItem_Click(object sender, EventArgs e)
         {
             // Tạo mới đối tượng UserControl Payment của bạn
@@ -50,10 +55,6 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
             ShowUserControl(ucPayment);
         }
 
-        private void GameStore_Load(object sender, EventArgs e)
-        {
-            //this.WindowState = FormWindowState.Maximized;
-        }
 
         private void genreToolStripMenuItem_Click(object sender, EventArgs e)
         {
@@ -81,9 +82,9 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
 
         private void employeesToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            if (UserSession.Role != "Admin")
+            if (UserSession.Role != "Manager")
             {
-                MessageBox.Show("Access Denied! Only Administrator can access Employee Management", "Permission Denied", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Access Denied! Only Manager can access Employee Management", "Permission Denied", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             Employees ucEmployees = new Employees();

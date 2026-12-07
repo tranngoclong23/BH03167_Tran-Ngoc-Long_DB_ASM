@@ -58,7 +58,7 @@ namespace BH03167_Tran_Ngoc_Long_PCP_ASM1
         {
             string query = @"SELECT g.GameID, g.GameName, p.PlatID, p.PlatName, g.BasePrice, 
                             (SELECT COUNT(*) FROM KeyGame k WHERE k.GameID = g.GameID AND k.PlatID = pg.PlatID AND k.KeyStatus = 'Available') AS InStock,
-                            pg.Status, cg.CateID, g.DiscountPercent, g.GameDescription, g.GameImage
+                            pg.Status, cg.CateID, g.DiscountPercent, g.GameDescription, g.GameImage, p.Status
                             FROM Games g
                             LEFT JOIN PlatformGame pg ON g.GameID = pg.GameID
                             LEFT JOIN Platforms p ON pg.PlatID = p.PlatID
